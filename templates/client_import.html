@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block content %}
+<a class="back" href="{{ url_for('admin') }}">{{ t('common.back_admin') }}</a>
+<div class="page-head"><div><div class="eyebrow">{{ t('import.eyebrow') }}</div><h1>{{ t('import.title') }}</h1>
+<p class="muted">{{ t('import.sub') }}</p></div></div>
+
+{% if not draft %}
+<form method="post" action="{{ url_for('client_import_upload') }}" enctype="multipart/form-data" class="card">
+  <label>{{ t('import.excel_file') }}<input type="file" name="file" accept=".xlsx,.xlsm" required></label>
+  <p class="muted">{{ t('import.template_cols') }}</p>
+  <button class="btn primary" type="submit">{{ t('import.upload_review') }}</button>
+</form>
+{% else %}
+<div class="card"><strong>{{ draft.rows|length }} {{ t('import.rows_in_draft') }}</strong> · {{ draft.duplicates|length }} {{ t('import.possible_dups') }} · {{ draft.errors|length }} {{ t('import.rows_errors') }}</div>
+{% if draft.errors %}<div class="card alert alert-danger"><h2>{{ t('import.errors_title') }}</h2>{% for e in draft.errors %}<div>{{ e }}</div>{% endfor %}</div>{% endif %}
+{% if draft.duplicates %}<div class="card"><h2>{{ t('import.dups_title') }}</h2>
+{% for d in draft.duplicates %}<div class="warning-list"><div>{{ d.row.name }} · <span class="ltr-num">{{ d.row.phone }}</span> — {{ t('import.matches_existing') }} #{{ d.existing.id }} {{ d.existing.name }} (<span class="ltr-num">{{ d.existing.phone }}</span>)</div></div>{% endfor %}
+<p class="muted">{{ t('import.dups_hint') }}</p></div>{% endif %}
+<form class="client-form" method="post" action="{{ url_for('client_import_confirm') }}">
+<div class="table-wrap"><table class="table"><thead><tr><th>{{ t('import.name') }}</th><th>{{ t('import.phone') }}</th><th>{{ t('import.budget') }}</th><th>{{ t('import.location') }}</th><th>{{ t('import.unit_type') }}</th><th>{{ t('import.status') }}</th><th>{{ t('import.import_q') }}</th></tr></thead>
+<tbody>{% for r in draft.rows %}<tr>
+<td>{{ r.name }}</td><td>{{ r.phone }}</td><td>{{ r.budget }}</td><td>{{ r.location }}</td><td>{{ r.unit_type }}</td><td>{{ r.status }}</td>
+<td><input type="checkbox" name="import_row" value="{{ loop.index0 }}" {% if not r.is_duplicate %}checked{% endif %}></td>
+</tr>{% endfor %}</tbody></table></div>
+<button class="btn primary" type="submit">{{ t('import.confirm') }}</button>
+</form>
+{% endif %}
+{% endblock %}

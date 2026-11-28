@@ -1,0 +1,65 @@
+"""Broker Portal v20 — auth: session user, login_required, audit log."""
+from functools import wraps
+
+from flask import abort, flash, redirect, request, session, url_for
+
+from .core import app  # noqa: F401  (re-exported for compatibility)
+from .db import db
+from .utils import clean, utc_now_naive
+
+VALID_ROLES = ("admin", "broker")
+
+
+def load_session_user():
+    """Return the active DB user identified by the session, or None.
+
+    The session is only an identifier. Role and active status are always
+    re-read from the database, so a stale session (deactivated/deleted user)
+    or a tampered session role cannot grant privileges.
+    """
+    uid = session.get("user_id")
+    if not uid:
+        return None
+    conn = db()
+    try:
+        user = conn.execute(
+            "SELECT id,email,role,active,must_change_password FROM users WHERE id=?",
+            (uid,),
+        ).fetchone()
+    finally:
+        conn.close()
+    if not user or not user["active"] or user["role"] not in VALID_ROLES:
+        return None
+    return user
+
+
+def login_required(role=None):
+    def deco(fn):
+        @wraps(fn)
+        def wrapper(*args, **kwargs):
+            user = load_session_user()
+            if user is None:
+                if session.get("user_id"):
+                    session.clear()
+                    flash("Your account is inactive. Contact the administrator.", "error")
+                return redirect(url_for("login"))
+            # Keep the session in sync with the authoritative DB record.
+            session["user_id"] = user["id"]
+            session["role"] = user["role"]
+            session["email"] = user["email"]
+            if user["must_change_password"] and request.endpoint not in ("change_password", "logout"):
+                flash("Please choose a new password before continuing.", "error")
+                return redirect(url_for("change_password"))
+            if role and user["role"] != role:
+                abort(403)
+            return fn(*args, **kwargs)
+        return wrapper
+    return deco
+
+
+def log_audit(conn, action, entity_type, entity_id=None, details=""):
+    conn.execute(
+        "INSERT INTO audit_logs(actor_id,action,entity_type,entity_id,details,created_at) VALUES(?,?,?,?,?,?)",
+        (session.get("user_id"), action, entity_type, str(entity_id) if entity_id is not None else None,
+         clean(details), utc_now_naive().isoformat())
+    )

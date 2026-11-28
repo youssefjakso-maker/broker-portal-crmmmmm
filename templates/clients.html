@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-head"><div><div class="eyebrow">{{ t('clients.eyebrow') }}</div><h1>{{ t('clients.title') }}</h1><p class="muted">{{ t('clients.sub') }}</p></div></div>
+{% if due_clients %}<div class="alert alert-danger" id="followups">{{ due_clients|length }} {{ t('clients.followups_need_attention') }}</div>{% else %}<div id="followups"></div>{% endif %}
+<div class="followup-strip">{% for c in due_clients[:4] %}<div class="followup-mini"><small>{{ t('clients.overdue') }} · {{ c.followup_at|display_dt }}</small><strong><a href="{{ url_for('client_detail',client_id=c.id) }}">{{ c.name }}</a></strong><span>{{ c.project or t('common.no_project') }} · {{ c.status }}</span><form class="inline-form" method="post" action="{{ url_for('complete_followup',client_id=c.id) }}"><button class="linkbtn">{{ t('clients.mark_done') }}</button></form></div>{% else %}<div class="followup-mini"><small>{{ t('clients.followups') }}</small><strong>{{ t('clients.youre_clear') }}</strong><span>{{ t('clients.no_overdue_calls') }}</span></div>{% endfor %}</div>
+<div class="client-layout">
+<section class="card compact">
+  <div class="section-heading"><div><div class="eyebrow">{{ t('clients.pipeline') }}</div><h2>{{ t('clients.client_list') }}</h2></div><span class="status-pill">{{ clients|length }} {{ t('common.shown') }}</span></div>
+  <form class="card filters" method="get">
+    <div class="filter-top"><div class="search-large"><span>⌕</span><input name="q" value="{{ client_filters.q }}" placeholder="{{ t('clients.search_ph') }}"></div><button class="btn primary" type="submit">{{ t('common.search') }}</button></div>
+    <div class="advanced">
+      <label>{{ t('clients.status') }}<select name="status"><option value="">{{ t('clients.all_stages') }}</option>{% for x in ['Pending','Contacted','Interested','Viewing','Negotiation','Not Interested','Closed'] %}<option value="{{ x }}" {% if client_filters.status==x %}selected{% endif %}>{{ x }}</option>{% endfor %}</select></label>
+      <label>{{ t('clients.temperature') }}<select name="temperature"><option value="">{{ t('clients.all_temperatures') }}</option>{% for x in ['Hot','Warm','Cold'] %}<option value="{{ x }}" {% if client_filters.temperature==x %}selected{% endif %}>{{ x }}</option>{% endfor %}</select></label>
+      <label>{{ t('clients.followup') }}<select name="follow"><option value="">{{ t('clients.any_followup') }}</option><option value="today" {% if client_filters.follow=='today' %}selected{% endif %}>{{ t('clients.today') }}</option></select></label>
+    </div>
+    <div class="filter-actions"><span class="muted">{{ t('clients.filters_hint') }}</span><a class="btn" href="{{ url_for('clients') }}">{{ t('clients.clear') }}</a></div>
+  </form>
+  <div class="client-list">
+  {% for c in clients %}<article class="client-card"><div class="client-top"><div><h3><a href="{{ url_for('client_detail',client_id=c.id) }}">{{ c.name }}</a></h3><a class="linkbtn ltr-num" href="tel:{{ c.phone }}">{{ c.phone }}</a>{% if c.project %}<div class="muted client-project">{{ c.project }}</div>{% endif %}{% if not c.preferred_locations_list and not c.preferred_location %}<div class="incomplete-badge">{{ t('clients.incomplete_profile') }}</div>{% endif %}</div><div class="client-badges"><span class="temp-pill {{ (c.temperature or 'Warm')|lower|replace(' ','-') }}">{{ c.temperature or 'Warm' }}</span><span class="status-pill">{{ c.status }}</span></div></div>
+  <div class="client-meta">{% if c.budget %}<span><b>{{ t('clients.total_budget') }}</b>{{ c.budget|budget }}</span>{% endif %}{% if c.property_category %}<span><b>{{ t('clients.category') }}</b>{{ c.property_category }}</span>{% endif %}{% if c.preferred_locations_list %}<span><b>{{ t('clients.areas') }}</b>{{ c.preferred_locations_list|join(', ') }}</span>{% elif c.preferred_location %}<span><b>{{ t('clients.area') }}</b>{{ c.preferred_location }}</span>{% endif %}{% if c.preferred_unit_type or c.unit_type %}<span><b>{{ t('clients.unit') }}</b>{{ c.preferred_unit_type or c.unit_type }}</span>{% endif %}{% if c.priority and c.priority!='Normal' %}<span><b>{{ t('clients.priority') }}</b>{{ c.priority }}</span>{% endif %}{% if c.next_action %}<span><b>{{ t('clients.next') }}</b>{{ c.next_action }}</span>{% endif %}{% if c.followup_at %}<span><b>{{ t('clients.followup') }}</b>{{ c.followup_at|display_dt }}</span>{% endif %}</div>
+  <div class="client-actions"><a class="btn primary" href="{{ url_for('client_detail',client_id=c.id) }}">{{ t('clients.open_crm') }}</a><a class="btn" href="tel:{{ c.phone }}">{{ t('clients.call') }}</a><form class="inline-form" method="post" action="{{ url_for('update_client_status',client_id=c.id) }}"><select name="status" onchange="this.form.submit()">{% for st in ['Pending','Contacted','Interested','Viewing','Negotiation','Not Interested','Closed'] %}<option value="{{ st }}" {% if c.status==st %}selected{% endif %}>{{ st }}</option>{% endfor %}</select></form></div></article>
+  {% else %}<div class="empty-state">{{ t('clients.no_match') }}</div>{% endfor %}
+  </div>
+</section>
+<section class="card sticky-side"><div class="eyebrow">{{ t('clients.new_lead') }}</div><h2>{{ t('clients.add_client') }}</h2><p class="muted small-text">{{ t('clients.capture_hint') }}</p>
+<form method="post" action="{{ url_for('add_client') }}" class="client-form">
+{% if current_role=='admin' %}<label>{{ t('clients.assign_broker') }}<select name="assigned_to"><option value="">{{ t('clients.keep_admin') }}</option>{% for b in brokers %}<option value="{{ b.id }}">{{ b.email }}</option>{% endfor %}</select></label>{% endif %}
+<label>{{ t('clients.client_name') }}<input name="name" required placeholder="{{ t('clients.name_ph') }}"></label>
+<label>{{ t('clients.mobile') }}<input name="phone" required type="tel" placeholder="01xxxxxxxxx"></label>
+<label>{{ t('clients.property_category') }}<select name="property_category"><option value="">{{ t('common.not_specified') }}</option><option value="Residential">Residential</option><option value="Commercial">Commercial</option></select></label>
+<label>{{ t('clients.budget_label') }}<input name="budget" placeholder="{{ t('clients.budget_ph') }}"></label>
+<label>{{ t('clients.locations_multi') }}<select name="preferred_locations" multiple size="6">{% for area in location_options %}<option value="{{ area }}">{{ area }}</option>{% endfor %}</select></label>
+<label>{{ t('clients.custom_locations') }}<input name="preferred_locations_text" placeholder="{{ t('clients.locations_ph') }}"></label>
+<label>{{ t('clients.preferred_unit_type') }}<select name="preferred_unit_type"><option value="">{{ t('common.any') }}</option><option value="Residential">Residential (RES)</option>{% for x in ['Apartment','Chalet','Villa','Townhouse','Twin House','Studio','Hotel Apartment','Commercial'] %}<option value="{{ x }}">{{ x }}</option>{% endfor %}</select></label>
+<div class="form-two"><label>{{ t('clients.minmax_area') }}<input name="preferred_space" placeholder="{{ t('clients.space_ph') }}"></label><label>{{ t('clients.bedrooms') }}<input name="bedrooms" placeholder="{{ t('clients.bed_ph') }}"></label></div>
+<div class="form-two"><label>{{ t('clients.bathrooms') }}<input name="bathrooms" placeholder="{{ t('clients.bath_ph') }}"></label><label>{{ t('clients.preferred_developer') }}<input name="preferred_developer" placeholder="{{ t('clients.optional_ph') }}"></label></div>
+<label>{{ t('clients.purpose') }}<select name="purpose"><option value="">{{ t('common.not_specified') }}</option>{% for x in ['Personal use','Investment','Business','Other'] %}<option value="{{ x }}">{{ x }}</option>{% endfor %}</select></label>
+<label>{{ t('clients.priority') }}<select name="priority"><option value="Normal">Normal</option><option value="High">High</option><option value="Low">Low</option></select></label>
+<label>{{ t('clients.notes') }}<textarea name="notes" rows="3" placeholder="{{ t('clients.notes_ph') }}"></textarea></label>
+<button class="btn primary wide" type="submit">{{ t('clients.create_profile') }}</button>
+</form></section>
+</div>
+{% endblock %}

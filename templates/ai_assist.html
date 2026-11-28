@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block content %}
+<a class="back" href="{{ url_for('client_detail', client_id=client.id) }}">{{ t('common.back_client') }}</a>
+<div class="page-head"><div><div class="eyebrow">{{ t('ai.eyebrow') }}</div><h1>{{ t('ai.title') }}</h1>
+<p class="muted">{{ t('ai.sub') }}</p></div></div>
+<section class="card"><h2>{{ t('ai.lead_seriousness') }} {{ score }} / 100</h2>
+<ul>{% for r in reasons %}<li>{{ r }}</li>{% endfor %}</ul>
+<p class="muted">{{ t('ai.weights') }}</p></section>
+<section class="card"><h2>{{ t('ai.draft_followup') }}</h2><p class="muted">{{ t('ai.draft_followup_hint') }}</p>
+<form class="client-form" method="post" action="{{ url_for('ai_assist', client_id=client.id) }}">
+<textarea name="body" rows="4">{{ draft_followup }}</textarea>
+<button class="btn primary" type="submit">{{ t('ai.save_draft') }}</button></form></section>
+{% if draft_match %}<section class="card"><h2>{{ t('ai.draft_match') }}</h2><p>{{ draft_match }}</p></section>{% endif %}
+{% endblock %}

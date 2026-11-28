@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="{{ ui_lang or 'en' }}" dir="{{ ui_dir or 'ltr' }}">
+<head>
+<meta charset="utf-8">
+<title>Broker Portal — {{ data.export_kind|title }} {{ t('rp.report') }} {{ from_date }} to {{ to_date }}</title>
+<style>
+  /* Brand tokens: Charcoal #242424 · Bone #F1EBDD · Barber Red #C62832 */
+  body{font-family:"Manrope","IBM Plex Sans Arabic","Segoe UI",system-ui,sans-serif;color:#242424;background:#F1EBDD;margin:24px;font-size:14px;line-height:1.5}
+  h1{font-size:20px;font-weight:800;letter-spacing:-0.02em;margin:0 0 4px;color:#242424} p.muted{color:#5a5347;font-size:13px}
+  table{border-collapse:collapse;width:100%;margin-top:16px;background:#FFFFFF}
+  th,td{border:1px solid #D9D2C5;padding:6px 8px;font-size:12px;text-align:start}
+  th{background:#F8F6F0;color:#5a5347;font-size:11px;text-transform:uppercase;letter-spacing:0.08em}
+  .ltr-num{direction:ltr;unicode-bidi:isolate}
+  .print-btn{padding:10px 18px;font-size:14px;font-weight:600;cursor:pointer;background:#C62832;color:#FFFFFF;border:1px solid #C62832;border-radius:10px}
+  @media print{.no-print{display:none}body{background:#FFFFFF;margin:0}}
+</style>
+</head>
+<body>
+<div class="no-print"><button class="print-btn" onclick="window.print()">{{ t('rp.print') }}</button>
+<p class="muted">{{ t('rp.pdf_path') }}</p></div>
+<h1>Broker Portal — {{ data.export_kind|title }} {{ t('rp.report') }}</h1>
+<p class="muted">{{ t('rp.period_cairo') }} <span class="ltr-num">{{ from_date }} → {{ to_date }}</span> · {{ t('rp.sales_value') }} <span class="ltr-num">{{ data.sales_value|money }} EGP {{ t('rp.vs_target') }} {{ data.sales_target|money }} EGP ({{ data.sales_target_pct }}%)</span></p>
+<table><thead><tr>{% for h in headers %}<th>{{ h }}</th>{% endfor %}</tr></thead><tbody>
+{% for r in rows %}<tr>{% for v in r %}<td>{{ v }}</td>{% endfor %}</tr>{% else %}<tr><td colspan="{{ headers|length }}">{{ t('rp.no_rows') }}</td></tr>{% endfor %}
+</tbody></table>
+</body>
+</html>

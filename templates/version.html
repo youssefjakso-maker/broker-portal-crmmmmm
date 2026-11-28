@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block content %}
+<a class="back" href="{{url_for('admin')}}">{{ t('common.back_admin') }}</a>
+<div class="page-head"><div><div class="eyebrow">{{version.status|upper}}</div><h1>{{version.filename}}</h1><p class="muted">{{ t('version.imported_on') }} {{version.created_at[:19]}}</p></div></div>
+
+<div class="stat-grid card">
+<div><small>{{ t('version.total_rows') }}</small><strong>{{version.total_rows}}</strong></div>
+<div><small>{{ t('version.imported') }}</small><strong>{{version.imported_rows}}</strong></div>
+<div><small>{{ t('version.rejected') }}</small><strong>{{version.rejected_rows}}</strong></div>
+<div><small>{{ t('version.warnings') }}</small><strong>{{version.warnings}}</strong></div><div><small>{{ t('version.info') }}</small><strong>{{summary.info or 0}}</strong></div>
+<div><small>{{ t('version.serious') }}</small><strong>{{version.serious_errors}}</strong></div>
+</div>
+
+{% if version.status == 'draft' %}
+<div class="card action-panel">
+{% if version.serious_errors == 0 %}
+<form class="inline-form" method="post" action="{{url_for('publish',version_id=version.id)}}"><button class="btn primary">{{ t('version.publish') }}</button></form>
+{% else %}<strong>{{ t('version.cannot_publish') }}</strong>{% endif %}
+</div>
+{% elif version.status == 'archived' %}
+<div class="card action-panel"><form class="inline-form" method="post" action="{{url_for('restore',version_id=version.id)}}"><button class="btn primary">{{ t('version.restore') }}</button></form></div>
+{% endif %}
+
+{% if summary.info_messages %}
+<section class="card info-card">
+<h2>{{ t('version.info_notes') }} ({{summary.info}})</h2>
+<div class="warning-list">{% for x in summary.info_messages %}<div>{{x}}</div>{% endfor %}</div>
+</section>
+{% endif %}
+{% if summary.warning_messages %}
+<section class="card">
+<h2>{{ t('version.warnings_title') }} ({{summary.warnings}})</h2>
+<div class="warning-list">{% for x in summary.warning_messages %}<div>{{x}}</div>{% endfor %}</div>
+</section>
+{% endif %}
+{% if summary.serious_messages %}
+<section class="card alert alert-danger">
+<h2>{{ t('version.serious_title') }} ({{summary.serious_errors}})</h2>
+<div class="warning-list">{% for x in summary.serious_messages %}<div>{{x}}</div>{% endfor %}</div>
+</section>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block content %}
+<a class="back" href="{{ url_for('admin') }}">{{ t('common.back_admin') }}</a>
+<div class="page-head"><div><div class="eyebrow">{{ t('audit.eyebrow') }}</div><h1>{{ t('audit.title') }}</h1><p class="muted">{{ t('audit.sub') }}</p></div></div>
+<section class="card"><div class="table-wrap"><table><thead><tr><th>{{ t('audit.time') }}</th><th>{{ t('audit.account') }}</th><th>{{ t('audit.action') }}</th><th>{{ t('audit.record') }}</th><th>{{ t('audit.details') }}</th></tr></thead><tbody>
+{% for r in rows %}<tr><td>{{ r.created_at[:19].replace('T',' ') }}</td><td>{{ r.actor_email or t('common.system') }}</td><td><strong>{{ r.action }}</strong></td><td>{{ r.entity_type }}{% if r.entity_id %} #{{ r.entity_id }}{% endif %}</td><td class="audit-details">{{ r.details }}</td></tr>{% else %}<tr><td colspan="5">{{ t('audit.no_events') }}</td></tr>{% endfor %}
+</tbody></table></div></section>
+{% endblock %}

@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block content %}
+<a class="back" href="{{ url_for('admin') }}">{{ t('common.back_admin') }}</a>
+<div class="page-head"><div><div class="eyebrow">{{ t('dup.eyebrow') }}</div><h1>{{ t('dup.title') }}</h1>
+<p class="muted">{{ t('dup.sub') }}</p></div></div>
+{% for g in groups %}<section class="card"><h2><span class="ltr-num">{{ g[0].phone }}</span> — {{ g|length }} {{ t('dup.records') }}</h2>
+{% for c in g %}<div class="row-item"><div class="avatar">{{ (c.name or '?')[0]|upper }}</div><div class="followup-info"><strong>{{ c.name }}</strong><span>#{{ c.id }} · <span class="ltr-num">{{ c.phone }}</span></span></div>
+<form method="post" action="{{ url_for('merge_client', client_id=c.id) }}" class="inline"><label>{{ t('dup.merge_into') }} <select name="target_id">{% for o in g if o.id != c.id %}<option value="{{ o.id }}">{{ o.name }} (#{{ o.id }})</option>{% endfor %}</select></label><button class="btn mini" type="submit">{{ t('dup.merge_delete') }}</button></form></div>{% endfor %}
+</section>{% else %}<div class="card"><strong>{{ t('dup.no_dups') }}</strong><span> {{ t('dup.no_dups_sub') }}</span></div>{% endfor %}
+{% endblock %}

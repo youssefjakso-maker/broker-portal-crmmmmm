@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <div class="eyebrow">{{ t('intel.eyebrow') }}</div>
+    <h1>{{ t('intel.title') }}</h1>
+    <p class="muted">{{ t('intel.sub') }}</p>
+  </div>
+  <div class="page-actions"><span class="status-pill">{{ t('intel.review_first') }}</span><a class="btn" href="{{ url_for('admin') }}">{{ t('intel.back_admin') }}</a></div>
+</div>
+
+<section class="update-intel-grid">
+  <div class="card update-input-card">
+    <div class="section-heading"><div><div class="eyebrow">{{ t('intel.step1') }}</div><h2>{{ t('intel.paste_updates') }}</h2><p class="muted">{{ t('intel.paste_hint') }}</p></div></div>
+    <form class="client-form" method="post" id="updateIntelForm">
+      <textarea class="update-textarea" name="source_text" placeholder="{{ t('intel.paste_ph') }}">{{ source_text }}</textarea>
+      <div class="update-form-footer"><span class="muted">{{ t('intel.no_change') }}</span><button class="btn primary" type="submit">{{ t('intel.analyze') }}</button></div>
+    </form>
+  </div>
+
+  <div class="card update-how-card">
+    <div class="eyebrow">{{ t('intel.control_model') }}</div><h2>{{ t('intel.human_loop') }}</h2>
+    <div class="intel-step"><b>01</b><span>{{ t('intel.step_paste') }}</span></div>
+    <div class="intel-step"><b>02</b><span>{{ t('intel.step_detect') }}</span></div>
+    <div class="intel-step"><b>03</b><span>{{ t('intel.step_copy') }}</span></div>
+    <div class="intel-step"><b>04</b><span>{{ t('intel.step_verify') }}</span></div>
+    <p class="muted small-note">{{ t('intel.no_auto') }}</p>
+  </div>
+</section>
+
+{% if summary %}
+<section class="card update-results-card">
+  <div class="section-heading"><div><div class="eyebrow">{{ t('intel.step2') }}</div><h2>{{ summary.projects_affected }} {{ t('intel.projects_word') }} · {{ summary.updates_detected }} {{ t('intel.updates_word') }}</h2><p class="muted">{{ t('intel.detected_from') }} {{ summary.source_lines }} {{ t('intel.pasted_lines') }}</p></div><button class="btn primary" type="button" id="copySummary">{{ t('intel.copy_summary') }}</button></div>
+  <textarea id="summaryCopySource" class="visually-hidden-copy">{{ summary_text }}</textarea>
+  {% for group in summary.groups %}
+  <article class="card">
+    <div class="update-project-head"><div><span class="update-index">{{ '%02d'|format(loop.index) }}</span><h3>{{ group.project }}</h3></div><span class="status-pill">{{ group.updates|length }} {{ t('intel.update') if group.updates|length == 1 else t('intel.updates') }}</span></div>
+    <div class="update-list">
+      {% for u in group.updates %}
+      <div class="row-item">
+        <div><span class="status-pill">{{ u.type }}</span><p>{{ u.source_line }}</p></div>
+        <div class="update-confidence"><strong class="ltr-num">{{ (u.confidence * 100)|round|int }}%</strong><small>{{ t('intel.match_confidence') }}</small></div>
+      </div>
+      {% endfor %}
+    </div>
+  </article>
+  {% endfor %}
+  <div class="alert alert-warning"><strong>{{ t('intel.review_required') }}</strong> {{ t('intel.review_hint') }}</div>
+</section>
+{% endif %}
+
+<section class="card">
+  <div class="section-heading"><div><div class="eyebrow">{{ t('intel.step3') }}</div><h2>{{ t('intel.recent') }}</h2></div></div>
+  <div class="table-wrap"><table><thead><tr><th>{{ t('intel.created') }}</th><th>{{ t('intel.projects') }}</th><th>{{ t('intel.updates_col') }}</th><th>{{ t('intel.created_by') }}</th></tr></thead><tbody>
+  {% for h in history %}<tr><td>{{ h.created_at[:19] }}</td><td>{{ t('intel.analysis') }}</td><td>{{ t('intel.saved') }}</td><td>{{ h.creator or t('common.admin') }}</td></tr>{% else %}<tr><td colspan="4">{{ t('intel.no_analyses') }}</td></tr>{% endfor %}
+  </tbody></table></div>
+</section>
+<script>
+(function(){
+  const btn=document.getElementById('copySummary'); const src=document.getElementById('summaryCopySource');
+  btn?.addEventListener('click', async()=>{try{await navigator.clipboard.writeText(src.value);btn.textContent='{{ t('intel.copied') }}';setTimeout(()=>btn.textContent='{{ t('intel.copy_summary') }}',1400);}catch(e){src.classList.remove('visually-hidden-copy');src.select();document.execCommand('copy');src.classList.add('visually-hidden-copy');btn.textContent='{{ t('intel.copied') }}';setTimeout(()=>btn.textContent='{{ t('intel.copy_summary') }}',1400);}});
+})();
+</script>
+{% endblock %}

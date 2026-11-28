@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-head"><div><div class="eyebrow">{{ t('reports.eyebrow') }}</div><h1>{{ t('reports.heading') }}</h1><p class="muted">{{ t('reports.sub') }}</p></div></div>
+<section class="card compact">
+  <form class="card filters" method="get">
+    <div class="advanced">
+      <label>{{ t('reports.from') }}<input type="date" name="from" value="{{ from_date }}"></label>
+      <label>{{ t('reports.to') }}<input type="date" name="to" value="{{ to_date }}"></label>
+      {% if current_role=='admin' %}<label>{{ t('reports.broker') }}<select name="broker"><option value="">{{ t('reports.all_brokers') }}</option>{% for b in brokers %}<option value="{{ b.id }}" {% if broker_id==b.id %}selected{% endif %}>{{ b.email }}</option>{% endfor %}</select></label>{% endif %}
+      <label>{{ t('reports.project') }}<select name="project"><option value="">{{ t('reports.all_projects') }}</option>{% for p in projects %}<option value="{{ p }}" {% if project==p %}selected{% endif %}>{{ p }}</option>{% endfor %}</select></label>
+    </div>
+    <div class="filter-actions"><button class="btn primary" type="submit">{{ t('reports.apply') }}</button><a class="btn" href="{{ url_for('reports') }}">{{ t('reports.reset') }}</a></div>
+  </form>
+  <div class="stat-grid">
+    <div><small>{{ t('reports.clients_period') }}</small><strong class="ltr-num">{{ data.clients_count }}</strong><small class="ltr-num">{{ from_date }} → {{ to_date }}</small></div>
+    <div><small>{{ t('reports.opps_period') }}</small><strong class="ltr-num">{{ data.opportunities|length }}</strong><small>{% for st, n in data.opportunities_by_status.items() %}{{ st }}: {{ n }}{% if not loop.last %} · {% endif %}{% else %}{{ t('reports.no_opportunities') }}{% endfor %}</small></div>
+    <div><small>{{ t('reports.followups_completed') }}</small><strong class="ltr-num">{{ data.followups_completed }}</strong><small>{{ data.followups_overdue }} {{ t('reports.overdue_now') }}</small></div>
+    <div><small>{{ t('reports.sales_value') }}</small><strong class="ltr-num">{{ data.sales_value|money_compact }} / {{ data.sales_target|money_compact }}</strong><small class="ltr-num">{{ data.sales_target_pct }}% {{ t('reports.of_monthly_target') }}</small></div>
+  </div>
+  <div class="section-heading"><div><div class="eyebrow">{{ t('reports.export') }}</div><h2>{{ t('reports.download') }}</h2></div></div>
+  <p class="muted">{{ t('reports.export_hint') }}</p>
+  <div class="filter-actions export-actions">
+    <a class="btn primary" href="{{ url_for('reports_export', kind='clients', format='xlsx', **{'from': from_date, 'to': to_date, 'broker': broker_id or '', 'project': project}) }}">{{ t('reports.clients_xlsx') }}</a>
+    <a class="btn primary" href="{{ url_for('reports_export', kind='opportunities', format='xlsx', **{'from': from_date, 'to': to_date, 'broker': broker_id or '', 'project': project}) }}">{{ t('reports.opps_xlsx') }}</a>
+    <a class="btn primary" href="{{ url_for('reports_export', kind='sales', format='xlsx', **{'from': from_date, 'to': to_date, 'broker': broker_id or '', 'project': project}) }}">{{ t('reports.sales_xlsx') }}</a>
+    <a class="btn" href="{{ url_for('reports_export', kind='clients', format='pdf', **{'from': from_date, 'to': to_date, 'broker': broker_id or '', 'project': project}) }}">{{ t('reports.clients_pdf') }}</a>
+    <a class="btn" href="{{ url_for('reports_export', kind='opportunities', format='pdf', **{'from': from_date, 'to': to_date, 'broker': broker_id or '', 'project': project}) }}">{{ t('reports.opps_pdf') }}</a>
+    <a class="btn" href="{{ url_for('reports_export', kind='sales', format='pdf', **{'from': from_date, 'to': to_date, 'broker': broker_id or '', 'project': project}) }}">{{ t('reports.sales_pdf') }}</a>
+  </div>
+  <div class="section-heading section-gap"><div><div class="eyebrow">{{ t('reports.detail') }}</div><h2>{{ t('reports.opps_by_status') }}</h2></div></div>
+  <div class="table-wrap"><table><thead><tr><th>{{ t('reports.status') }}</th><th>{{ t('reports.count') }}</th></tr></thead><tbody>
+  {% for st, n in data.opportunities_by_status.items() %}<tr><td>{{ st }}</td><td>{{ n }}</td></tr>{% else %}<tr><td colspan="2">{{ t('reports.no_opps_period') }}</td></tr>{% endfor %}
+  </tbody></table></div>
+</section>
+{% endblock %}

@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="dashboard-shell">
+  <div class="dashboard-hero">
+    <div><div class="eyebrow">{{ t('dash.command_center') }}</div><h1>{{ t('dash.greeting') }}</h1><p class="muted">{{ t('dash.hero_sub') }}</p></div>
+    <div class="hero-actions"><a class="btn" href="{{ url_for('projects') }}">{{ t('dash.browse_projects') }}</a>{% if current_role=='admin' %}<a class="btn primary" href="{{ url_for('admin') }}">{{ t('dash.manage_data') }}</a>{% else %}<a class="btn primary" href="{{ url_for('clients') }}">{{ t('dash.add_client') }}</a>{% endif %}</div>
+  </div>
+  <section class="card sales-target-card"><div class="section-heading"><div><div class="eyebrow">{{ t('dash.monthly_target') }}</div><h2>{{ stats.sales_value|money_compact }} / {{ stats.target|money_compact }}</h2></div><strong class="ltr-num">{{ stats.target_pct }}%</strong></div><div class="target-track"><span style="--pct:{{ stats.target_pct }}%"></span></div><div class="target-meta"><span>{{ t('dash.won_opportunities') }}</span><span>{{ stats.pipeline['Hot'] }} {{ t('dash.hot') }} · {{ stats.pipeline['Viewing'] }} {{ t('dash.viewing') }} · {{ stats.pipeline['Negotiation'] }} {{ t('dash.negotiation') }}</span></div></section>
+  <section class="kpi-grid">
+    <a class="kpi-card" href="{{ url_for('projects') }}"><span class="kpi-icon">▦</span><div><span class="kpi-label">{{ t('dash.live_projects') }}</span><strong>{{ stats.projects }}</strong><small>{{ t('dash.published_inventory') }}</small></div></a>
+    <a class="kpi-card" href="{{ url_for('projects') }}"><span class="kpi-icon">◇</span><div><span class="kpi-label">{{ t('dash.listings') }}</span><strong>{{ stats.listings }}</strong><small>{{ t('dash.searchable_units') }}</small></div></a>
+    <a class="kpi-card" href="{{ url_for('clients') }}"><span class="kpi-icon">◎</span><div><span class="kpi-label">{{ t('dash.active_clients') }}</span><strong>{{ open_clients }}</strong><small>{{ clients_total }} {{ t('dash.total_clients') }}</small></div></a>
+    <a class="kpi-card accent" href="{{ url_for('clients') }}#followups"><span class="kpi-icon">◷</span><div><span class="kpi-label">{{ t('dash.followups_today') }}</span><strong>{{ followups_today }}</strong><small>{{ t('dash.calls_attention') }}</small></div></a>
+  </section>
+  <section class="dashboard-main-grid">
+    <div>
+      <div class="section-heading"><div><div class="eyebrow">{{ t('dash.action_center') }}</div><h2>{{ t('dash.followups_today') }}</h2></div><a class="linkbtn" href="{{ url_for('clients') }}#followups">{{ t('dash.view_followups') }}</a></div>
+      <div class="card">
+      {% for c in due_clients %}<div class="row-item"><div class="avatar">{{ (c['name'] or '?')[0]|upper }}</div><div class="followup-info"><strong>{{ c['name'] }}</strong><span>{{ c['project'] or t('common.no_project_specified') }}{% if current_role=='admin' %} · {{ c['broker_email'] }}{% endif %}</span></div><div class="followup-time"><strong>{{ c['followup_at']|display_dt }}</strong><span>{{ c['status'] }}</span></div><div class="followup-quick"><a class="btn mini primary" href="tel:{{ c['phone'] }}">{{ t('dash.call') }}</a><form class="inline-form" method="post" action="{{ url_for('complete_followup',client_id=c['id']) }}"><button class="btn mini" type="submit">{{ t('dash.done') }}</button></form></div></div>{% else %}<div class="empty-dashboard"><div class="empty-mark">✓</div><strong>{{ t('dash.clear_now') }}</strong><span>{{ t('dash.no_overdue') }}</span><a class="linkbtn" href="{{ url_for('clients') }}">{{ t('dash.open_client_sheet') }}</a></div>{% endfor %}
+      </div>
+    </div>
+    <aside>
+      <div class="section-heading"><div><div class="eyebrow">{{ t('dash.quick_actions') }}</div><h2>{{ t('dash.jump_in') }}</h2></div></div>
+      <div class="quick-actions-grid">
+        <a href="{{ url_for('clients') }}" class="action-tile"><span class="tile-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" y1="8" x2="19" y2="14"/><line x1="22" y1="11" x2="16" y2="11"/></svg></span><div><strong>{{ t('dash.add_client') }}</strong><span>{{ t('dash.add_client_desc') }}</span></div><b>→</b></a>
+        <a href="{{ url_for('projects') }}" class="action-tile"><span class="tile-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></span><div><strong>{{ t('dash.find_project') }}</strong><span>{{ t('dash.find_project_desc') }}</span></div><b>→</b></a>
+        <a href="{{ url_for('clients') }}#followups" class="action-tile"><span class="tile-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></span><div><strong>{{ t('dash.review_followups') }}</strong><span>{{ t('dash.review_followups_desc') }}</span></div><b>→</b></a>
+        {% if current_role=='admin' %}<a href="{{ url_for('admin') }}" class="action-tile"><span class="tile-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg></span><div><strong>{{ t('dash.update_inventory') }}</strong><span>{{ t('dash.update_inventory_desc') }}</span></div><b>→</b></a>{% endif %}
+      </div>
+    </aside>
+  </section>
+  <section class="card recent-panel">
+    <div class="section-heading"><div><div class="eyebrow">{{ t('dash.crm') }}</div><h2>{{ t('dash.recent_clients') }}</h2></div><a class="linkbtn" href="{{ url_for('clients') }}">{{ t('dash.open_client_sheet') }}</a></div>
+    {% for c in recent_clients %}<a class="row-item" href="tel:{{ c['phone'] }}"><div class="avatar mini">{{ (c['name'] or '?')[0]|upper }}</div><div class="recent-main"><strong>{{ c['name'] }}</strong><span>{{ c['project'] or t('common.no_project') }}{% if current_role=='admin' %} · {{ c['broker_email'] }}{% endif %}</span></div><span class="status-pill">{{ c['status'] }}</span><span class="recent-phone ltr-num">{{ c['phone'] }}</span></a>{% else %}<div class="empty-dashboard"><span>{{ t('dash.no_clients_yet') }}</span><a class="linkbtn" href="{{ url_for('clients') }}">{{ t('dash.add_first_client') }}</a></div>{% endfor %}
+  </section>
+  {% if upcoming_clients %}<section class="section-gap"><div class="section-heading"><div><div class="eyebrow">{{ t('dash.today') }}</div><h2>{{ t('dash.upcoming_calls') }}</h2></div></div><div class="followup-strip">{% for c in upcoming_clients %}<a class="followup-mini" href="tel:{{ c['phone'] }}"><small>{{ c['followup_at']|display_dt }}</small><strong>{{ c['name'] }}</strong><span>{{ c['project'] or t('common.no_project') }} · {{ c['status'] }}</span></a>{% endfor %}</div></section>{% endif %}
+  <div class="dashboard-footer-note"><span>{{ t('dash.inventory') }}</span><strong>{{ stats.last_status|title }}</strong><span>{{ t('dash.last_upload') }} {{ stats.last_upload|display_dt }}</span>{% if stats.warnings %}<span class="alert alert-warning">{{ stats.warnings }} {{ t('dash.import_warnings') }}</span>{% endif %}</div>
+</div>
+{% endblock %}

@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-head"><div><div class="eyebrow">{{ t('projects.eyebrow') }}</div><h1>{{ t('projects.title') }}</h1><p class="muted">{{ t('projects.sub') }}</p></div><div class="page-actions"><a class="btn" href="{{ url_for('clients') }}">{{ t('projects.add_client') }}</a></div></div>
+{% if live or projects %}
+<form class="card filters" method="get" id="propertyFilters">
+  <div class="filter-top"><div class="search-large"><span>⌕</span><input name="q" value="{{ request.args.get('q','') }}" placeholder="{{ t('projects.search_ph') }}"></div><button class="btn primary" type="submit">{{ t('common.search') }}</button></div>
+  <div class="advanced">
+    <label>{{ t('projects.developer') }}<select name="developer"><option value="">{{ t('projects.all_developers') }}</option>{% for x in filters.developers %}<option value="{{ x }}" {% if request.args.get('developer')==x %}selected{% endif %}>{{ x }}</option>{% endfor %}</select></label>
+    <label>{{ t('projects.project') }}<select name="project"><option value="">{{ t('projects.all_projects') }}</option>{% for x in filters.projects %}<option value="{{ x }}" {% if request.args.get('project')==x %}selected{% endif %}>{{ x }}</option>{% endfor %}</select></label>
+    <label>{{ t('projects.location') }}<select name="location"><option value="">{{ t('projects.all_locations') }}</option>{% for x in filters.locations %}<option value="{{ x }}" {% if request.args.get('location')==x %}selected{% endif %}>{{ x }}</option>{% endfor %}</select></label>
+    <label>{{ t('projects.unit_type') }}<select name="unit_type"><option value="">{{ t('projects.all_types') }}</option>{% for x in filters.unit_types %}<option value="{{ x }}" {% if request.args.get('unit_type')==x %}selected{% endif %}>{{ x }}</option>{% endfor %}</select></label>
+    <label>{{ t('projects.price_min') }}<input name="total_min" type="number" value="{{ request.args.get('total_min','') }}" placeholder="EGP"></label>
+    <label>{{ t('projects.price_max') }}<input name="total_max" type="number" value="{{ request.args.get('total_max','') }}" placeholder="EGP"></label>
+    <label>{{ t('projects.m2_min') }}<input name="m2_min" type="number" value="{{ request.args.get('m2_min','') }}"></label>
+    <label>{{ t('projects.m2_max') }}<input name="m2_max" type="number" value="{{ request.args.get('m2_max','') }}"></label>
+    <label>{{ t('projects.space_min') }}<input name="space_min" type="number" value="{{ request.args.get('space_min','') }}"></label>
+    <label>{{ t('projects.space_max') }}<input name="space_max" type="number" value="{{ request.args.get('space_max','') }}"></label>
+  </div>
+  <div class="filter-actions"><span class="muted">{{ listing_count }} {{ t('projects.matching_units') }} {{ t('projects.across') }} {{ projects|length }} {{ t('projects.projects_word') }}</span><div class="actions"><a class="btn" href="{{ url_for('projects') }}">{{ t('projects.clear_filters') }}</a></div></div>
+</form>
+<div class="results-toolbar"><span class="results-count">{{ t('projects.showing') }} <strong>{{ projects|length }}</strong> {{ t('projects.of') }} <strong>{{ total_projects }}</strong> {{ t('projects.projects_count') }}</span></div>
+<div class="results grid-view project-groups">
+{% for p in projects %}
+<article class="card listing project-card">
+  <div class="project-card-head"><div class="project-card-copy"><div class="project-card-kicker"><span class="status-pill">{{ p.unit_count }} {{ t('projects.unit') if p.unit_count==1 else t('projects.units') }}</span><span class="project-label">{{ t('projects.project_label') }}</span></div><h2>{{ p.project }}</h2><div class="project-developer">{{ p.developer }}</div><div class="project-location">⌖ {{ p.location }}</div></div>{% if p.source_type=='manual' %}<span class="status-pill">{{ t('projects.manual') }}</span>{% endif %}</div>
+  <div class="meta project-meta"><span><b>{{ t('projects.unit_types') }}</b>{{ p.unit_types_display }}</span><span><b>{{ t('projects.size_range') }}</b>{{ p.size_display or '—' }}</span><span><b>{{ t('projects.delivery') }}</b>{{ p.delivery or t('projects.delivery_various') }}</span></div>
+  <div class="project-card-footer"><div><small>{{ t('projects.price_range') }}</small><div class="price ltr-num">{{ p.price_display or t('common.price_on_request') }}</div></div>
+  {% if p.manual_project_id %}<a class="btn mini" href="{{ url_for('project_detail',manual_project_id=p.manual_project_id) }}">{{ t('projects.view_units') }} <span>→</span></a>{% else %}<a class="btn mini" href="{{ url_for('project_detail',project=p.project,developer=p.developer,location=p.location) }}">{{ t('projects.view_units') }} <span>→</span></a>{% endif %}</div>
+</article>
+{% else %}<div class="card empty">{{ t('projects.no_match') }}</div>{% endfor %}
+</div>
+{% if total_pages > 1 %}<div class="pagination">{% set args=request.args.to_dict() %}{% if page>1 %}{% set _=args.update({'page':page-1}) %}<a class="btn" href="{{ url_for('projects', **args) }}">{{ t('projects.previous') }}</a>{% endif %}<span>{{ t('projects.page') }} {{ page }} {{ t('projects.of') }} {{ total_pages }}</span>{% if page<total_pages %}{% set _=args.update({'page':page+1}) %}<a class="btn" href="{{ url_for('projects', **args) }}">{{ t('projects.next') }}</a>{% endif %}</div>{% endif %}
+{% else %}<div class="card empty">{{ t('projects.no_inventory') }}</div>{% endif %}
+{% endblock %}
