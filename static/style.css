@@ -765,6 +765,9 @@ main, .card, .grid > *, .dashboard-shell, .dashboard-main-grid, .detail-layout, 
 }
 /* ---------- Utilities ---------- */
 .ltr-num { direction: ltr; unicode-bidi: isolate; }
+/* Collapsible "more details" block on the Add Client form. */
+.more-details { display: flex; flex-direction: column; gap: var(--sp-3); }
+.more-details summary { cursor: pointer; font-size: var(--text-xs); font-weight: var(--fw-semibold); color: var(--color-text-muted); text-transform: uppercase; letter-spacing: 0.06em; padding: var(--sp-1) 0; }
 /* ---------- RTL (Arabic) ---------- */
 [dir="rtl"] .action-tile:hover { transform: translateX(-2px); }
 @media (max-width: 900px) {

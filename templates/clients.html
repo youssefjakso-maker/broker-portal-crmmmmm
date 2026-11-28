@@ -27,16 +27,18 @@
 {% if current_role=='admin' %}<label>{{ t('clients.assign_broker') }}<select name="assigned_to"><option value="">{{ t('clients.keep_admin') }}</option>{% for b in brokers %}<option value="{{ b.id }}">{{ b.email }}</option>{% endfor %}</select></label>{% endif %}
 <label>{{ t('clients.client_name') }}<input name="name" required placeholder="{{ t('clients.name_ph') }}"></label>
 <label>{{ t('clients.mobile') }}<input name="phone" required type="tel" placeholder="01xxxxxxxxx"></label>
-<label>{{ t('clients.property_category') }}<select name="property_category"><option value="">{{ t('common.not_specified') }}</option><option value="Residential">Residential</option><option value="Commercial">Commercial</option></select></label>
 <label>{{ t('clients.budget_label') }}<input name="budget" placeholder="{{ t('clients.budget_ph') }}"></label>
-<label>{{ t('clients.locations_multi') }}<select name="preferred_locations" multiple size="6">{% for area in location_options %}<option value="{{ area }}">{{ area }}</option>{% endfor %}</select></label>
-<label>{{ t('clients.custom_locations') }}<input name="preferred_locations_text" placeholder="{{ t('clients.locations_ph') }}"></label>
+<label>{{ t('clients.locations_multi') }}<select name="preferred_locations" multiple size="4">{% for area in location_options %}<option value="{{ area }}">{{ area }}</option>{% endfor %}</select></label>
 <label>{{ t('clients.preferred_unit_type') }}<select name="preferred_unit_type"><option value="">{{ t('common.any') }}</option><option value="Residential">Residential (RES)</option>{% for x in ['Apartment','Chalet','Villa','Townhouse','Twin House','Studio','Hotel Apartment','Commercial'] %}<option value="{{ x }}">{{ x }}</option>{% endfor %}</select></label>
 <div class="form-two"><label>{{ t('clients.minmax_area') }}<input name="preferred_space" placeholder="{{ t('clients.space_ph') }}"></label><label>{{ t('clients.bedrooms') }}<input name="bedrooms" placeholder="{{ t('clients.bed_ph') }}"></label></div>
+<label>{{ t('clients.notes') }}<textarea name="notes" rows="3" placeholder="{{ t('clients.notes_ph') }}"></textarea></label>
+<details class="more-details"><summary>{{ t('clients.more_details') }}</summary>
+<label>{{ t('clients.property_category') }}<select name="property_category"><option value="">{{ t('common.not_specified') }}</option><option value="Residential">Residential</option><option value="Commercial">Commercial</option></select></label>
+<label>{{ t('clients.custom_locations') }}<input name="preferred_locations_text" placeholder="{{ t('clients.locations_ph') }}"></label>
 <div class="form-two"><label>{{ t('clients.bathrooms') }}<input name="bathrooms" placeholder="{{ t('clients.bath_ph') }}"></label><label>{{ t('clients.preferred_developer') }}<input name="preferred_developer" placeholder="{{ t('clients.optional_ph') }}"></label></div>
 <label>{{ t('clients.purpose') }}<select name="purpose"><option value="">{{ t('common.not_specified') }}</option>{% for x in ['Personal use','Investment','Business','Other'] %}<option value="{{ x }}">{{ x }}</option>{% endfor %}</select></label>
 <label>{{ t('clients.priority') }}<select name="priority"><option value="Normal">Normal</option><option value="High">High</option><option value="Low">Low</option></select></label>
-<label>{{ t('clients.notes') }}<textarea name="notes" rows="3" placeholder="{{ t('clients.notes_ph') }}"></textarea></label>
+</details>
 <button class="btn primary wide" type="submit">{{ t('clients.create_profile') }}</button>
 </form></section>
 </div>
