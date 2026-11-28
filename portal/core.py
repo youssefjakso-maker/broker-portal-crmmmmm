@@ -5,6 +5,7 @@ import hmac
 import os
 import re
 import secrets
+import tempfile
 import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -55,16 +56,36 @@ def _resolve_data_dir():
 DATA = _resolve_data_dir()
 
 
+def _ensure_writable_dir(path):
+    """Create *path*, falling back to the OS temp dir when it is read-only.
+
+    Serverless hosts (e.g. Vercel) mount the app read-only, so creating
+    <project>/data at import time crashes the whole app with
+    ``OSError: [Errno 30] Read-only file system`` before any request is
+    served. The fallback keeps the app bootable there (data is ephemeral
+    on such hosts — for real use, point BROKER_PORTAL_DATA at persistent
+    storage). On a normal install the first mkdir succeeds and nothing
+    changes.
+    """
+    try:
+        path.mkdir(parents=True, exist_ok=True)
+        return path
+    except OSError:
+        fallback = Path(tempfile.gettempdir()) / "broker-portal-data"
+        fallback.mkdir(parents=True, exist_ok=True)
+        return fallback
+
+
+DATA = _ensure_writable_dir(DATA)
+
+
 UPLOADS = DATA / "uploads"
 
 
 DB = DATA / "broker_portal.db"
 
 
-DATA.mkdir(parents=True, exist_ok=True)
-
-
-UPLOADS.mkdir(parents=True, exist_ok=True)
+UPLOADS = _ensure_writable_dir(UPLOADS)
 
 
 app = Flask(__name__, template_folder=str(BASE / "templates"), static_folder=str(BASE / "static"))
