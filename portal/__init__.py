@@ -16,7 +16,7 @@ from .core import (
     _resolve_data_dir,
     app,
 )
-from .db import db
+from .db import db, init_db
 from .i18n import direction as _lang_dir
 from .i18n import lang_for as _lang_for
 from .i18n import t as _i18n_t
@@ -125,6 +125,13 @@ def create_app():
         app.blueprints.pop("", None)
     app.blueprints.update(dict(_BLUEPRINTS))
     _registered = True
+    # WSGI hosts (e.g. Vercel) import the app as a module, so the
+    # __main__ block in app.py never runs there. Without this call the
+    # database file is created empty on first connect and every query
+    # fails with "no such table: users" (login returned 500).
+    # init_db() is idempotent (CREATE TABLE IF NOT EXISTS), so running
+    # it here is safe on the office install too.
+    init_db()
     return app
 
 
