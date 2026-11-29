@@ -1,5 +1,8 @@
 """Broker Portal v20 — db: SQLite connection, schema and migrations."""
+import os
+import secrets
 import sqlite3
+import tempfile
 
 from werkzeug.security import check_password_hash, generate_password_hash
 
@@ -19,6 +22,14 @@ def db():
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys=ON")
     conn.execute("PRAGMA busy_timeout=5000")
+    try:
+        conn.execute("PRAGMA journal_mode=WAL")
+        conn.execute("PRAGMA synchronous=NORMAL")
+    except sqlite3.Error:
+        # WAL cannot be enabled on a read-only filesystem (e.g. Vercel):
+        # ignore the failure and keep the connection usable in the
+        # default journal mode instead of crashing connection creation.
+        pass
     return conn
 
 
@@ -463,9 +474,44 @@ def init_db():
 
     admin = conn.execute("SELECT id FROM users WHERE role='admin' LIMIT 1").fetchone()
     if not admin:
+        # Fresh install only: no shipped default password. Use an explicit
+        # override when provided, otherwise generate a one-time password.
+        # Existing databases never reach this branch (an admin already exists).
+        password = os.environ.get("BROKER_PORTAL_ADMIN_PASSWORD") or secrets.token_urlsafe(12)
         conn.execute(
             "INSERT INTO users(email,password_hash,role,created_at,must_change_password) VALUES(?,?,?,?,1)",
-            ("admin@local", generate_password_hash("Admin123!"), "admin", utc_now_naive().isoformat())
+            ("admin@local", generate_password_hash(password), "admin", utc_now_naive().isoformat())
         )
+        print(
+            "Broker Portal first run: admin login is admin@local / "
+            f"{password} (one-time password — change it at first login; "
+            f"also saved in {DATA / '.admin_password_once'})",
+            flush=True,
+        )
+        _write_one_time_admin_password(password)
     conn.commit()
     conn.close()
+
+
+def _write_one_time_admin_password(password):
+    """Atomically write the fresh-install admin password with mode 0o600.
+
+    A failure must not break startup: the password is also printed to the
+    console, so warn and continue instead of raising.
+    """
+    path = DATA / ".admin_password_once"
+    tmp_name = None
+    try:
+        DATA.mkdir(parents=True, exist_ok=True)
+        fd, tmp_name = tempfile.mkstemp(dir=str(DATA), prefix=".admin_password_once.", suffix=".tmp")
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            fh.write(password)
+        os.chmod(tmp_name, 0o600)
+        os.replace(tmp_name, path)
+    except Exception as exc:
+        if tmp_name:
+            try:
+                os.unlink(tmp_name)
+            except OSError:
+                pass
+        print(f"WARNING: could not write one-time admin password file {path}: {exc}", flush=True)

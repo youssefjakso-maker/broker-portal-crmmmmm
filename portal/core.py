@@ -111,6 +111,13 @@ def upload_log(message):
 def session_secret():
     configured = os.environ.get("BROKER_PORTAL_SECRET")
     if configured:
+        if len(configured) < 32:
+            raise RuntimeError(
+                "BROKER_PORTAL_SECRET is too short "
+                f"({len(configured)} characters); it must be at least "
+                "32 characters long. Set BROKER_PORTAL_SECRET to a fresh "
+                "random value of at least 32 characters and restart the portal."
+            )
         return configured
     secret_path = DATA / ".session_secret"
     try:
@@ -118,16 +125,24 @@ def session_secret():
             saved = secret_path.read_text(encoding="utf-8").strip()
             if saved:
                 return saved
+            # Empty/stale file: replace it instead of reusing nothing.
+            secret_path.unlink()
         generated = secrets.token_urlsafe(48)
-        secret_path.write_text(generated, encoding="utf-8")
+        fd = os.open(secret_path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
         try:
-            os.chmod(secret_path, 0o600)
-        except OSError:
-            pass
+            os.write(fd, generated.encode("utf-8"))
+        finally:
+            os.close(fd)
         return generated
-    except OSError:
-        # Environment configuration is recommended for hosted deployments.
-        return secrets.token_urlsafe(48)
+    except OSError as exc:
+        # Never fall back to an ephemeral secret: sessions would break
+        # on every restart/redeploy with no visible cause.
+        raise RuntimeError(
+            "Could not load or create a persistent session secret in "
+            f"{DATA}. Set the BROKER_PORTAL_SECRET environment variable "
+            "to a random value of at least 32 characters and restart "
+            "the portal."
+        ) from exc
 
 
 app.secret_key = session_secret()

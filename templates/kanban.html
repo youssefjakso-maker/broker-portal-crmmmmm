@@ -13,6 +13,13 @@
 <div class="muted small-text">{{ o.client_name }} · {{ o.offered_price or t('common.price_not_set') }}</div>
 {% if o.commission_value %}<div class="muted small-text ltr-num">{{ t('common.commission') }}: {{ o.commission_value|money }} ({{ o.commission_rate }}%)</div>{% endif %}
 {% if o.notes %}<small>{{ o.notes }}</small>{% endif %}
+<form class="kanban-move" method="post" action="/opportunities/{{ o.id }}/status">
+<label class="muted small-text" for="move-{{ o.id }}">Move to…</label>
+<select id="move-{{ o.id }}" name="status">
+{% for st in columns %}<option value="{{ st }}"{% if st == o.status %} selected{% endif %}>{{ st }}</option>{% endfor %}
+</select>
+<button type="submit" class="btn mini">Move</button>
+</form>
 </article>
 {% else %}<div class="empty-state">{{ t('kanban.no_opps') }}</div>{% endfor %}
 </div>

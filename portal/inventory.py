@@ -1,11 +1,14 @@
 """Broker Portal v20 — inventory: workbook import, live inventory,
 project groups, location matching and listing attachments."""
 import json
+import logging
 import re
 import uuid
 from pathlib import Path
 
 from openpyxl import load_workbook
+
+logger = logging.getLogger(__name__)
 
 from .core import UPLOADS
 from .db import db
@@ -48,9 +51,35 @@ def client_locations_for(conn, client_id):
     return [r["location"] for r in rows]
 
 
+# Areas the brokerage works in. These are always offered as location
+# choices, even before any workbook is imported — otherwise the
+# Preferred-locations list is empty on a fresh install and the broker
+# cannot pick an area at all. Inventory areas are merged in on top.
+DEFAULT_LOCATION_OPTIONS = (
+    "Sheikh Zayed",
+    "New Zayed",
+    "6 October",
+    "New October",
+    "Hadayek October",
+    "October Gardens",
+    "New Cairo",
+    "New Administrative Capital",
+    "Mostakbal City",
+    "Madinaty",
+    "El Shorouk",
+    "Ain Sokhna",
+    "North Coast",
+)
+
+
 def location_options_for_inventory(inventory):
-    """Return the controlled area labels available in current broker inventory."""
-    options = {
+    """Return the controlled area labels available in current broker inventory.
+
+    Default brokerage areas are always included; areas from the live
+    inventory are merged in so newly imported areas appear too.
+    """
+    options = {normalize_location(area) for area in DEFAULT_LOCATION_OPTIONS}
+    options |= {
         normalize_location(item.get("location"))
         for item in inventory
         if normalize_location(item.get("location")) not in {"", "No Info"}
@@ -160,58 +189,63 @@ def import_workbook(path, version_id):
 
     wb.close()
     conn = db()
-    old_live = conn.execute("""SELECT source_sheet,source_row,original_json,developer,project,location,
+    try:
+        old_live = conn.execute("""SELECT source_sheet,source_row,original_json,developer,project,location,
         unit_type,space_min,space_max,project_location,company_location,manual_json,manual_updated_at
         FROM listings WHERE version_id=(SELECT id FROM versions WHERE status='live' ORDER BY id DESC LIMIT 1)
         ORDER BY source_sheet,source_row,id""").fetchall()
 
-    # Preserve overrides by listing identity, not row number. If a real reference
-    # code exists in an additional Excel column, use it; otherwise use the known
-    # identity fields and pair true duplicate rows in their source order.
-    from collections import defaultdict
-    override_map = defaultdict(list)
-    stable_id_headers = {"project id", "unit id", "listing id", "reference id", "unit code", "listing code", "reference", "ref", "code"}
+        # Preserve overrides by listing identity, not row number. If a real reference
+        # code exists in an additional Excel column, use it; otherwise use the known
+        # identity fields and pair true duplicate rows in their source order.
+        from collections import defaultdict
+        override_map = defaultdict(list)
+        stable_id_headers = {"project id", "unit id", "listing id", "reference id", "unit code", "listing code", "reference", "ref", "code"}
 
-    for old in old_live:
-        old_manual = (old["manual_json"] or "{}").strip()
-        if old_manual not in ("", "{}", "null"):
-            override_map[listing_uid(old, is_db=True)].append((old_manual, old["manual_updated_at"]))
+        for old in old_live:
+            old_manual = (old["manual_json"] or "{}").strip()
+            if old_manual not in ("", "{}", "null"):
+                override_map[listing_uid(old, is_db=True)].append((old_manual, old["manual_updated_at"]))
 
-    conn.execute("DELETE FROM listings WHERE version_id=?", (version_id,))
-    for r in rows:
-        uid = listing_uid(r)
-        candidates = override_map.get(uid, [])
-        manual_json, manual_updated_at = candidates.pop(0) if candidates else ("{}", None)
-        conn.execute("""INSERT INTO listings(
-            version_id,source_sheet,source_row,original_json,developer,project,location,
-            price_m2_min,price_m2_max,total_price_min,total_price_max,space_min,space_max,
-            payment_plan,unit_type,delivery,finishing,maintenance,project_location,company_location,
-            normalized_developer,normalized_project,normalized_location,normalized_unit_type,manual_json,manual_updated_at,
-            listing_uid,unit_type_canonical
-        ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""", (
-            version_id,r["source_sheet"],r["source_row"],json.dumps(r["original"], ensure_ascii=False, default=str),
-            r["developer"],r["project"],r["location"],r["price_m2_min"],r["price_m2_max"],
-            r["total_price_min"],r["total_price_max"],r["space_min"],r["space_max"],
-            r["payment_plan"],r["unit_type"],r["delivery"],r["finishing"],r["maintenance"],
-            r["project_location"],r["company_location"],r["normalized_developer"],r["normalized_project"],
-            r["normalized_location"],r["normalized_unit_type"],manual_json,manual_updated_at,uid,
-            canonical_unit_type(r["unit_type"])
-        ))
-    summary = {
-        "total_rows": total_rows,
-        "imported_rows": len(rows),
-        "rejected_rows": total_rows - len(rows),
-        "warnings": len(warnings),
-        "info": len(info_messages),
-        "serious_errors": len(serious),
-        "warning_messages": warnings[:500],
-        "info_messages": info_messages[:500],
-        "serious_messages": serious[:500],
-    }
-    conn.execute("""UPDATE versions SET total_rows=?, imported_rows=?, rejected_rows=?, warnings=?, serious_errors=?, summary_json=? WHERE id=?""",
-                 (total_rows,len(rows),total_rows-len(rows),len(warnings),len(serious),json.dumps(summary,ensure_ascii=False),version_id))
-    conn.commit()
-    conn.close()
+        conn.execute("DELETE FROM listings WHERE version_id=?", (version_id,))
+        for r in rows:
+            uid = listing_uid(r)
+            candidates = override_map.get(uid, [])
+            manual_json, manual_updated_at = candidates.pop(0) if candidates else ("{}", None)
+            conn.execute("""INSERT INTO listings(
+                version_id,source_sheet,source_row,original_json,developer,project,location,
+                price_m2_min,price_m2_max,total_price_min,total_price_max,space_min,space_max,
+                payment_plan,unit_type,delivery,finishing,maintenance,project_location,company_location,
+                normalized_developer,normalized_project,normalized_location,normalized_unit_type,manual_json,manual_updated_at,
+                listing_uid,unit_type_canonical
+            ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""", (
+                version_id,r["source_sheet"],r["source_row"],json.dumps(r["original"], ensure_ascii=False, default=str),
+                r["developer"],r["project"],r["location"],r["price_m2_min"],r["price_m2_max"],
+                r["total_price_min"],r["total_price_max"],r["space_min"],r["space_max"],
+                r["payment_plan"],r["unit_type"],r["delivery"],r["finishing"],r["maintenance"],
+                r["project_location"],r["company_location"],r["normalized_developer"],r["normalized_project"],
+                r["normalized_location"],r["normalized_unit_type"],manual_json,manual_updated_at,uid,
+                canonical_unit_type(r["unit_type"])
+            ))
+        summary = {
+            "total_rows": total_rows,
+            "imported_rows": len(rows),
+            "rejected_rows": total_rows - len(rows),
+            "warnings": len(warnings),
+            "info": len(info_messages),
+            "serious_errors": len(serious),
+            "warning_messages": warnings[:500],
+            "info_messages": info_messages[:500],
+            "serious_messages": serious[:500],
+        }
+        conn.execute("""UPDATE versions SET total_rows=?, imported_rows=?, rejected_rows=?, warnings=?, serious_errors=?, summary_json=? WHERE id=?""",
+                     (total_rows,len(rows),total_rows-len(rows),len(warnings),len(serious),json.dumps(summary,ensure_ascii=False),version_id))
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
     return summary
 
 
@@ -236,8 +270,16 @@ def fetch_live_inventory(conn):
 
 def row_to_listing(row):
     d = dict(row)
-    d["original"] = json.loads(d.pop("original_json", "{}") or "{}")
-    manual = json.loads(d.get("manual_json") or "{}") if d.get("manual_json") else {}
+    try:
+        d["original"] = json.loads(d.pop("original_json", "{}") or "{}")
+    except (json.JSONDecodeError, TypeError):
+        logger.warning("row_to_listing: corrupt original_json for listing id=%s; using {}", d.get("id"))
+        d["original"] = {}
+    try:
+        manual = json.loads(d.get("manual_json") or "{}") if d.get("manual_json") else {}
+    except (json.JSONDecodeError, TypeError):
+        logger.warning("row_to_listing: corrupt manual_json for listing id=%s; using {}", d.get("id"))
+        manual = {}
     d["manual"] = manual
     d["manual_updated"] = d.get("manual_updated_at")
     excluded_original_headers = set(CANON) | {"source", "total price", "price/m²", "space", "delivery", "finishing", "maintenance"}
@@ -252,6 +294,16 @@ def row_to_listing(row):
     d["price_display"] = display_range(d.get("total_price_min"), d.get("total_price_max"))
     d["price_display_compact"] = display_compact_range(d.get("total_price_min"), d.get("total_price_max"))
     d["m2_display"] = display_range(d.get("price_m2_min"), d.get("price_m2_max"))
+    if not d["m2_display"]:
+        # Task 17: a NULL numeric price/m² (e.g. a commercial multi-category
+        # cell such as "GF 168K- FF115K- AD 63K") falls back to the raw cell
+        # text kept in `original`, instead of rendering blank. Stored numeric
+        # values are untouched and nothing is parsed here.
+        raw_m2 = next(
+            (v for k, v in d["original"].items() if norm_header(k) == "price by meter"),
+            None,
+        )
+        d["m2_display"] = clean(raw_m2)
     d["space_display"] = display_range(d.get("space_min"), d.get("space_max"), " m²")
     d["normalized_location"] = normalize_location(d.get("location"))
     d["normalized_developer"] = normalize_name(d.get("developer"))

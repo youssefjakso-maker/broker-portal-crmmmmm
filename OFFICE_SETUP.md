@@ -8,7 +8,7 @@
 
 ## 2. أول دخول
 - افتح `http://<IP-المكتب>:5000`
-- سجّل دخول `admin@local` / `Admin123!` (سيُطلب تغيير كلمة المرور).
+- سجّل دخول `admin@local` بكلمة المرور المؤقتة (one-time password) اللي بتتطبع على الشاشة عند أول تشغيل وبتتحفظ في `data/.admin_password_once` — وسيُطلب تغييرها عند أول دخول. (لو حابب تختارها بنفسك، حدّد `BROKER_PORTAL_ADMIN_PASSWORD` قبل أول تشغيل.)
 - أنشئ حسابات السماسرة من "Data Management → Create broker account".
 
 ## 3. البيانات

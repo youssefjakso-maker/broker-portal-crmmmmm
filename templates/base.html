@@ -36,7 +36,7 @@
     <div class="user-mini"><span class="avatar mini">{{ (current_email or 'U')[0]|upper }}</span><div><strong>{{ current_email }}</strong><small>{{ current_role|title }}</small></div></div>
     <a class="nav-item footer-link" href="{{ url_for('change_password') }}"><span class="nav-icon">⌑</span><span>{{ t('nav.change_password') }}</span></a>
     <a class="nav-item footer-link" href="{{ url_for('set_language', lang='ar' if (ui_lang or 'en') == 'en' else 'en') }}"><span class="nav-icon">◐</span><span>{{ 'عربي' if (ui_lang or 'en') == 'en' else 'English' }}</span></a>
-    <a class="nav-item footer-link" href="{{ url_for('logout') }}"><span class="nav-icon">↪</span><span>{{ t('nav.sign_out') }}</span></a>
+    <form method="post" action="{{ url_for('logout') }}" class="logout-form"><button type="submit" class="nav-item footer-link"><span class="nav-icon nav-arrow">↪</span><span>{{ t('nav.sign_out') }}</span></button></form>
   </div>
 </aside>
 {% endif %}

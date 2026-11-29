@@ -97,13 +97,19 @@ as hidden in the interface.
 3. Double-click `run_portal.bat`. It creates a local virtual environment
    and installs the packages in `requirements.txt`.
 4. On the host computer, open `http://127.0.0.1:5000`.
-5. The portal forces you to change the default password at first login.
+5. On first run, the portal creates the admin account with a one-time
+   password. It is printed on the console at startup and saved in
+   `data/.admin_password_once` (readable only by the file owner). Log in
+   as `admin@local` with that password; the portal forces you to change
+   it at first login. Delete the file once you have logged in. To choose
+   the initial admin password yourself instead, set
+   `BROKER_PORTAL_ADMIN_PASSWORD` before the first startup.
 
-For a fresh database, the default account is the admin only:
+For a fresh database, the only account is the admin:
 
 | Role | Email | Initial password |
 |---|---|---|
-| Admin | `admin@local` | `Admin123!` |
+| Admin | `admin@local` | One-time password (see step 5 above) |
 
 There is no default broker account: an admin creates broker accounts
 from inside the portal (Admin → Users). New and reset broker passwords

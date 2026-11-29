@@ -192,13 +192,29 @@ def _report_export_rows(conn, kind, data):
     return headers, rows
 
 
+def _xlsx_safe_text(value):
+    """Neutralise Excel formula injection for one exported cell value.
+
+    A string whose stripped form starts with ``=``, ``+``, ``-`` or ``@``
+    (or that itself starts with a tab/CR, which Excel trims before
+    looking at the next character) would be interpreted as a formula
+    when the workbook is opened. Prefixing with ``'`` makes Excel treat
+    it as literal text. Non-strings pass through unchanged.
+    """
+    if not isinstance(value, str):
+        return value
+    if value[:1] in ("\t", "\r") or value.lstrip()[:1] in ("=", "+", "-", "@"):
+        return "'" + value
+    return value
+
+
 def _build_xlsx(headers, rows):
     wb = Workbook()
     ws = wb.active
     ws.title = "Report"
-    ws.append(headers)
+    ws.append([_xlsx_safe_text(h) for h in headers])
     for r in rows:
-        ws.append(r)
+        ws.append([_xlsx_safe_text(v) for v in r])
     buf = BytesIO()
     wb.save(buf)
     buf.seek(0)

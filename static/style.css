@@ -176,7 +176,9 @@ h1, h2, h3, h4, h5, h6 { color: var(--color-heading); }
   margin-bottom: 2px;
 }
 .nav-item:hover { background: rgba(255,255,255,0.06); color: var(--color-text-on-dark); }
-.nav-item.active { background: var(--color-red); color: var(--color-white); font-weight: var(--fw-semibold); }
+.logout-form { margin: 0; }
+.logout-form .nav-item { width: 100%; background: none; border: 0; cursor: pointer; font: inherit; text-align: start; }
+.nav-item.active { background: rgba(255,255,255,0.10); color: var(--color-white); font-weight: var(--fw-semibold); }
 .nav-icon { width: 18px; text-align: center; font-size: 15px; }
 .nav-badge {
   margin-inline-start: auto; background: var(--color-red); color: var(--color-white);
@@ -228,7 +230,7 @@ main.public-main .container { max-width: none; width: 100%; padding: 0; margin: 
 .page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--sp-4); margin-bottom: var(--sp-6); flex-wrap: wrap; }
 .page-head h1 { font-size: var(--text-2xl); font-weight: var(--fw-extrabold); letter-spacing: var(--tracking-tight); margin: 0; color: var(--color-heading); }
 .page-head p { margin: 4px 0 0; color: var(--color-text-muted); font-size: var(--text-sm); }
-.eyebrow { font-size: var(--text-xs); text-transform: uppercase; letter-spacing: 0.14em; color: var(--color-accent); font-weight: var(--fw-bold); margin-bottom: 4px; }
+.eyebrow { font-size: var(--text-xs); text-transform: uppercase; letter-spacing: 0.14em; color: var(--color-heading); font-weight: var(--fw-bold); margin-bottom: 4px; }
 .muted { color: var(--color-text-muted); }
 
 .page-actions { display: flex; gap: var(--sp-2); flex-wrap: wrap; align-items: center; }
@@ -246,8 +248,8 @@ main.public-main .container { max-width: none; width: 100%; padding: 0; margin: 
 .btn:hover {
   background: var(--color-bone-soft); border-color: var(--color-red); color: var(--color-heading);
 }
-.btn.primary { background: var(--color-red); color: var(--color-white); border-color: var(--color-red); }
-.btn.primary:hover { background: var(--color-red-dark); border-color: var(--color-red-dark); color: var(--color-white); }
+.btn.primary { background: var(--color-charcoal); color: var(--color-white); border-color: var(--color-charcoal); }
+.btn.primary:hover { background: var(--color-panel); border-color: var(--color-panel); color: var(--color-white); }
 .btn.danger { background: transparent; border-color: var(--color-red); color: var(--color-red); }
 .btn.danger:hover { background: var(--color-red); border-color: var(--color-red); color: var(--color-white); }
 .btn.mini { min-height: 30px; padding: 0 10px; font-size: 12px; border-radius: var(--r-sm); }
@@ -256,7 +258,7 @@ main.public-main .container { max-width: none; width: 100%; padding: 0; margin: 
   opacity: 0.5; cursor: not-allowed; box-shadow: none; transform: none;
 }
 .btn:disabled:hover, .btn[disabled]:hover { background: var(--color-surface-raised); border-color: var(--color-border); color: var(--color-text); }
-.btn.primary:disabled:hover { background: var(--color-red); border-color: var(--color-red); color: var(--color-white); }
+.btn.primary:disabled:hover { background: var(--color-charcoal); border-color: var(--color-charcoal); color: var(--color-white); }
 .linkbtn { background: none; border: none; color: var(--color-accent); cursor: pointer; font-size: var(--text-sm); font-weight: var(--fw-semibold); padding: 0; min-height: 0; }
 .linkbtn.danger { color: var(--color-danger); }
 .linkbtn:hover { color: var(--color-accent-strong); text-decoration: underline; }
@@ -320,7 +322,7 @@ main.public-main .container { max-width: none; width: 100%; padding: 0; margin: 
   border-radius: var(--r-pill); font-size: var(--text-xs); font-weight: var(--fw-semibold);
   border: 1px solid var(--color-border); background: var(--color-bone-soft); color: var(--color-text);
 }
-.temp-pill.hot { background: var(--color-red); color: var(--color-white); border-color: var(--color-red); }
+.temp-pill.hot { background: var(--color-charcoal); color: var(--color-white); border-color: var(--color-charcoal); }
 .temp-pill.warm { background: var(--color-charcoal); color: var(--color-bone); border-color: var(--color-charcoal); }
 .temp-pill.cold { background: transparent; color: var(--color-text-muted); }
 .source-pill { background: var(--color-charcoal); color: var(--color-bone); border-color: var(--color-charcoal); }
@@ -443,7 +445,7 @@ html.dark .login-form-side { background: var(--color-surface); }
 .login-wrap { width: 100%; max-width: 380px; display: flex; flex-direction: column; gap: var(--sp-5); }
 .login-card { background: transparent; border: none; box-shadow: none; padding: 0; width: 100%; max-width: 380px; }
 .login-card h1 { font-size: var(--text-2xl); font-weight: var(--fw-extrabold); color: var(--color-heading); margin: 0 0 var(--sp-2); letter-spacing: var(--tracking-tight); }
-.login-card .eyebrow { color: var(--color-accent-text); }
+.login-card .eyebrow { color: var(--color-heading); }
 .login-card .login-desc { margin: 0 0 var(--sp-5); font-size: var(--text-sm); color: var(--color-text-muted); }
 .login-form { display: flex; flex-direction: column; gap: var(--sp-4); }
 .login-card label { display: flex; flex-direction: column; gap: 6px; text-align: start; font-size: var(--text-xs); font-weight: var(--fw-semibold); color: var(--color-text-muted); text-transform: uppercase; letter-spacing: 0.06em; }
@@ -511,7 +513,7 @@ html.dark .login-form-side { background: var(--color-surface); }
 .dashboard-hero { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--sp-4); flex-wrap: wrap; padding: var(--sp-6); border-radius: var(--r-lg); background: var(--color-charcoal); color: var(--color-text-on-dark); border: 1px solid rgba(255,255,255,0.06); }
 .dashboard-hero h1 { color: var(--color-text-on-dark); font-size: var(--text-2xl); font-weight: var(--fw-extrabold); letter-spacing: var(--tracking-tight); margin: 0; }
 .dashboard-hero .muted { color: var(--color-text-on-dark-muted); }
-.dashboard-hero .eyebrow { color: var(--color-accent); }
+.dashboard-hero .eyebrow { color: #F26B74; }
 .dashboard-hero .btn:not(.primary) { background: rgba(255,255,255,0.08); border-color: rgba(255,255,255,0.18); color: var(--color-text-on-dark); }
 .dashboard-hero .btn:not(.primary):hover { background: rgba(255,255,255,0.14); border-color: rgba(255,255,255,0.28); color: var(--color-text-on-dark); }
 .hero-actions { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; }
@@ -722,6 +724,8 @@ main, .card, .grid > *, .dashboard-shell, .dashboard-main-grid, .detail-layout, 
   .mobile-menu { display: grid; }
   .sidebar-close { display: grid; }
   .client-layout { grid-template-columns: 1fr; }
+  .client-layout > .sticky-side { order: -1; }
+  .sticky-side { position: static; }
   .form-two { grid-template-columns: 1fr; }
   .filters, .filter-top, .search-large { width: 100%; min-width: 0; }
   .filter-top { flex-wrap: wrap; }
@@ -770,6 +774,43 @@ main, .card, .grid > *, .dashboard-shell, .dashboard-main-grid, .detail-layout, 
 .more-details summary { cursor: pointer; font-size: var(--text-xs); font-weight: var(--fw-semibold); color: var(--color-text-muted); text-transform: uppercase; letter-spacing: 0.06em; padding: var(--sp-1) 0; }
 /* ---------- RTL (Arabic) ---------- */
 [dir="rtl"] .action-tile:hover { transform: translateX(-2px); }
+/* Task 15: uppercase + letter-spacing breaks Arabic joining/ligatures,
+   so in RTL every tracked-out selector resets to no tracking and no
+   uppercase (tight heading tracking is removed too). LTR is untouched. */
+[dir="rtl"] .eyebrow,
+[dir="rtl"] .brand b,
+[dir="rtl"] .brand small,
+[dir="rtl"] .nav-label,
+[dir="rtl"] .page-head h1,
+[dir="rtl"] .section-heading h2,
+[dir="rtl"] .client-form label,
+[dir="rtl"] .advanced label,
+[dir="rtl"] .ownership-banner small,
+[dir="rtl"] .recommendation-score,
+[dir="rtl"] th,
+[dir="rtl"] .followup-mini small,
+[dir="rtl"] .login-panel .display,
+[dir="rtl"] .login-panel .panel-foot,
+[dir="rtl"] .login-card h1,
+[dir="rtl"] .login-card label,
+[dir="rtl"] .stat-grid small,
+[dir="rtl"] .hero-price,
+[dir="rtl"] .dashboard-hero h1,
+[dir="rtl"] .kpi-label,
+[dir="rtl"] .kpi-card strong,
+[dir="rtl"] .project-label,
+[dir="rtl"] .project-card h2,
+[dir="rtl"] .meta.project-meta span b,
+[dir="rtl"] .project-card-footer small,
+[dir="rtl"] .calculator label,
+[dir="rtl"] .next-action-box small,
+[dir="rtl"] .admin-edit-form label,
+[dir="rtl"] .password-card label,
+[dir="rtl"] .ai-fields-grid label,
+[dir="rtl"] .more-details summary { text-transform: none; letter-spacing: 0; }
+/* Task 15: mirror directional arrows in RTL (inline-block so the
+   transform applies to the inline <b>/<span> elements). */
+[dir="rtl"] .arrow, [dir="rtl"] .nav-arrow { display: inline-block; transform: scaleX(-1); }
 @media (max-width: 900px) {
   [dir="rtl"] .sidebar { transform: translateX(100%); }
 }

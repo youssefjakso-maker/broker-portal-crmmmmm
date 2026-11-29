@@ -66,7 +66,7 @@ def change_password():
     return render_template("change_password.html")
 
 
-@bp.route("/logout")
+@bp.route("/logout", methods=["POST"])
 def logout():
     session.clear()
     return redirect(url_for("login"))

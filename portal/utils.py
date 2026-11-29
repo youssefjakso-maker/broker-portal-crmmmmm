@@ -157,14 +157,21 @@ def split_numeric_range(value, kind):
 
     # Prices: strip currency labels, then remove thousands separators before
     # extracting numbers. A hyphen is always a range separator; prices are
-    # never stored as negative.
+    # never stored as negative. Only commas are stripped here: a space
+    # between two comma-grouped numbers ("21,600,000 390,000,000") is a
+    # range separator, so stripping it would concatenate the two totals
+    # into one absurd value (2.16e16).
     normalized = re.sub(r"egp|\$|\u20ac|\u00a3|usd", "", low, flags=re.I)
-    normalized = re.sub(r"(?<=\d)[,\s](?=\d)", "", normalized)
+    normalized = re.sub(r"(?<=\d),(?=\d)", "", normalized)
 
     # Strict tokenization: a token is a number optionally followed by a unit
     # (k/m), and must be delimited by a separator or end-of-string. This
     # rejects malformed suffixes such as "12m2", "5MX", "abc5Mdef".
-    token_re = re.compile(r"(\d+(?:\.\d+)?)\s*([kKmM]?)")
+    # Whitespace is consumed only when a unit letter follows it ("48.5 M"):
+    # a bare space between two unitless numbers is the range separator, so
+    # the token regex must not swallow it (otherwise the separator guard
+    # below rejects the following digit and the range becomes a warning).
+    token_re = re.compile(r"(\d+(?:\.\d+)?)(?:\s*([kKmM]))?")
     matches = list(token_re.finditer(normalized))
     parsed = []  # list of (number, unit or None)
     pos = 0

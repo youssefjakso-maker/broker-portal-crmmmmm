@@ -426,6 +426,50 @@ def version_detail(version_id):
     return render_template("version.html", version=v, summary=summary)
 
 
+def _repoint_references_to_version(conn, version_id):
+    """Re-point favorites/opportunities from the currently live version's
+    listings to version_id's listings, matched by listing_uid. Only
+    re-points where the target version has a matching listing; otherwise
+    the old reference is kept (never deleted). Must be called while the
+    old version is still live and inside the caller's transaction, so the
+    re-pointing commits (or rolls back) together with the status flip.
+    Shared by publish and restore."""
+    old_live = conn.execute("SELECT id, listing_uid FROM listings WHERE version_id=(SELECT id FROM versions WHERE status='live' ORDER BY id DESC LIMIT 1)").fetchall()
+    old_map = {}
+    for r in old_live:
+        if r["listing_uid"]:
+            old_map.setdefault(r["listing_uid"], []).append(r["id"])
+
+    new_listings = conn.execute("SELECT id, listing_uid FROM listings WHERE version_id=?", (version_id,)).fetchall()
+    new_map = {}
+    for r in new_listings:
+        if r["listing_uid"]:
+            new_map[r["listing_uid"]] = r["id"]  # first wins
+
+    for uid, old_ids in old_map.items():
+        new_id = new_map.get(uid)
+        if new_id is None:
+            continue
+        for old_id in old_ids:
+            conn.execute("UPDATE favorites SET listing_id=? WHERE listing_id=?", (new_id, old_id))
+            conn.execute("UPDATE opportunities SET listing_id=? WHERE listing_id=?", (new_id, old_id))
+
+
+def _rerun_saved_matches(version_id):
+    """Re-run saved Smart Match searches against the newly live inventory.
+    Matching must never break a successful publish/restore, so failures
+    are swallowed, exactly as publish did before this helper existed."""
+    if FEATURES.get("saved_match"):
+        try:
+            mconn = db()
+            try:
+                run_saved_matches(mconn, version_id)
+            finally:
+                mconn.close()
+        except Exception:
+            pass
+
+
 @bp.route("/admin/version/<int:version_id>/publish", methods=["POST"])
 @login_required("admin")
 def publish(version_id):
@@ -439,34 +483,12 @@ def publish(version_id):
         flash("This draft has serious errors and cannot be published.", "error"); conn.close()
         return redirect(url_for("version_detail",version_id=version_id))
 
-    # Capture the old live version's listing uid -> id map before flipping.
-    old_live = conn.execute("SELECT id, listing_uid FROM listings WHERE version_id=(SELECT id FROM versions WHERE status='live' ORDER BY id DESC LIMIT 1)").fetchall()
-    old_map = {}
-    for r in old_live:
-        if r["listing_uid"]:
-            old_map.setdefault(r["listing_uid"], []).append(r["id"])
-
-    new_listings = conn.execute("SELECT id, listing_uid FROM listings WHERE version_id=?", (version_id,)).fetchall()
-    new_map = {}
-    for r in new_listings:
-        if r["listing_uid"]:
-            new_map[r["listing_uid"]] = r["id"]  # first wins
-
     try:
+        # Must run while the old version is still live: it captures the
+        # old live listing uid -> id map before the status flip.
+        _repoint_references_to_version(conn, version_id)
         conn.execute("UPDATE versions SET status='archived' WHERE status='live'")
         conn.execute("UPDATE versions SET status='live' WHERE id=?",(version_id,))
-
-        # Re-point favorites/opportunities from old live listings to new live
-        # listings by listing_uid. Only when a matching new listing exists;
-        # otherwise keep the old reference (never delete). Importing a draft
-        # does not touch references; only publishing does.
-        for uid, old_ids in old_map.items():
-            new_id = new_map.get(uid)
-            if new_id is None:
-                continue
-            for old_id in old_ids:
-                conn.execute("UPDATE favorites SET listing_id=? WHERE listing_id=?", (new_id, old_id))
-                conn.execute("UPDATE opportunities SET listing_id=? WHERE listing_id=?", (new_id, old_id))
 
         log_audit(conn,"Published inventory version","version",version_id,v["filename"])
         conn.commit()
@@ -478,15 +500,7 @@ def publish(version_id):
     conn.close()
     # v18: re-run saved Smart Match searches against the newly live inventory.
     # Matching must never break a successful publish.
-    if FEATURES.get("saved_match"):
-        try:
-            mconn = db()
-            try:
-                run_saved_matches(mconn, version_id)
-            finally:
-                mconn.close()
-        except Exception:
-            pass
+    _rerun_saved_matches(version_id)
     flash("Draft published successfully.", "success")
     return redirect(url_for("dashboard"))
 
@@ -536,9 +550,13 @@ def restore(version_id):
     listing_count = conn.execute("SELECT COUNT(*) FROM listings WHERE version_id=?", (version_id,)).fetchone()[0]
 
     try:
+        # Re-point favorites/opportunities from the currently live
+        # version's listings to this version's listings by listing_uid,
+        # exactly as publish does. Must run while the old version is
+        # still live and inside this transaction.
+        _repoint_references_to_version(conn, version_id)
         conn.execute("UPDATE versions SET status='archived' WHERE status='live'")
         conn.execute("UPDATE versions SET status='live' WHERE id=?",(version_id,))
-        # No listing rows, references, or listing_uids are modified by restore.
         log_audit(conn,"Restored inventory version","version",version_id,v["filename"])
         conn.commit()
     except Exception as exc:
@@ -547,6 +565,9 @@ def restore(version_id):
         flash(f"Restore failed: {exc}", "error")
         return redirect(url_for("version_detail", version_id=version_id))
     conn.close()
+    # Re-run saved Smart Match searches against the restored inventory,
+    # exactly as publish does. Matching must never break a restore.
+    _rerun_saved_matches(version_id)
     if listing_count == 0:
         flash("Archived version restored as live. Live inventory now contains manual listings only.", "warning")
     else:
@@ -766,6 +787,8 @@ def merge_client(client_id):
             abort(404)
         conn.execute("UPDATE opportunities SET client_id=? WHERE client_id=?", (tgt["id"], src["id"]))
         conn.execute("UPDATE activities SET client_id=? WHERE client_id=?", (tgt["id"], src["id"]))
+        conn.execute("UPDATE saved_searches SET client_id=? WHERE client_id=?", (tgt["id"], src["id"]))
+        conn.execute("UPDATE notifications SET client_id=? WHERE client_id=?", (tgt["id"], src["id"]))
         conn.execute("DELETE FROM client_locations WHERE client_id=?", (src["id"],))
         conn.execute("DELETE FROM clients WHERE id=?", (src["id"],))
         log_audit(conn, "Merged duplicate client", "client", tgt["id"],
