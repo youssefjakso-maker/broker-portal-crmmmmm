@@ -202,7 +202,7 @@ def init_db():
 
     CREATE TABLE IF NOT EXISTS clients(
         id INTEGER PRIMARY KEY AUTOINCREMENT, broker_id INTEGER NOT NULL,
-        name TEXT NOT NULL, phone TEXT NOT NULL, project TEXT, offered_price TEXT,
+        name TEXT NOT NULL, phone TEXT NOT NULL, email TEXT DEFAULT '', project TEXT, offered_price TEXT,
         budget TEXT, unit_type TEXT, notes TEXT, followup_at TEXT,
         status TEXT NOT NULL DEFAULT 'Pending', source TEXT DEFAULT '', temperature TEXT DEFAULT 'Warm',
         preferred_location TEXT DEFAULT '', preferred_unit_type TEXT DEFAULT '', preferred_space_min REAL, preferred_space_max REAL,
@@ -287,6 +287,33 @@ def init_db():
         created_at TEXT NOT NULL,
         FOREIGN KEY(user_id) REFERENCES users(id),
         FOREIGN KEY(client_id) REFERENCES clients(id) ON DELETE CASCADE
+    );
+
+    -- Task 2: password-reset tokens (raw token is never stored, only its
+    -- SHA-256 hash; see portal/password_reset.py).
+    CREATE TABLE IF NOT EXISTS password_resets(
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id INTEGER NOT NULL,
+        token_hash TEXT UNIQUE NOT NULL,
+        expires_at TEXT NOT NULL,
+        used_at TEXT,
+        created_at TEXT NOT NULL,
+        FOREIGN KEY(user_id) REFERENCES users(id)
+    );
+
+    -- Task 6: follow-up reminder email delivery log (idempotency + retries).
+    CREATE TABLE IF NOT EXISTS email_deliveries(
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        client_id INTEGER,
+        followup_at TEXT,
+        recipient_kind TEXT CHECK(recipient_kind IN ('broker','client')),
+        recipient_email TEXT,
+        status TEXT CHECK(status IN ('sent','failed','skipped')),
+        attempts INTEGER DEFAULT 0,
+        error TEXT DEFAULT '',
+        sent_at TEXT,
+        created_at TEXT,
+        UNIQUE(client_id, followup_at, recipient_kind, recipient_email)
     );
 
     CREATE TABLE IF NOT EXISTS activities(
@@ -376,6 +403,7 @@ def init_db():
 
     existing_clients = {r[1] for r in conn.execute("PRAGMA table_info(clients)").fetchall()}
     for col, ddl in {
+        "email":"TEXT DEFAULT ''",
         "source":"TEXT DEFAULT ''", "temperature":"TEXT DEFAULT 'Warm'", "preferred_location":"TEXT DEFAULT ''",
         "preferred_unit_type":"TEXT DEFAULT ''", "preferred_space_min":"REAL", "preferred_space_max":"REAL",
         "bedrooms":"TEXT DEFAULT ''", "bathrooms":"TEXT DEFAULT ''", "purpose":"TEXT DEFAULT ''",

@@ -47,6 +47,7 @@ from ..matching import (
 from ..utils import (
     clean,
     format_money,
+    is_valid_email,
     normalize_location,
     normalize_name,
     normalize_phone,
@@ -562,6 +563,13 @@ def add_client():
     if phone_err:
         flash(phone_err,"error")
         return redirect(url_for("clients"))
+    # Task 5: client email is optional, but when given it must be a valid
+    # format. Format check only — the team-accounts gmail-domain rule never
+    # applies to client emails.
+    email = clean(f.get("email"))
+    if email and not is_valid_email(email):
+        flash("Enter a valid email address.","error")
+        return redirect(url_for("clients"))
     now=utc_now_naive().isoformat()
     psmin,psmax=parse_space_text(f.get("preferred_space",""))
     followup_raw = clean(f.get("followup_at"))
@@ -595,12 +603,12 @@ def add_client():
     bathrooms = clean(f.get("bathrooms"))
     priority = clean(f.get("priority")) or "Normal"
     cur=conn.execute("""INSERT INTO clients(
-        broker_id,name,phone,project,offered_price,budget,unit_type,notes,followup_at,status,source,temperature,
+        broker_id,name,phone,email,project,offered_price,budget,unit_type,notes,followup_at,status,source,temperature,
         preferred_location,preferred_unit_type,preferred_space_min,preferred_space_max,bedrooms,bathrooms,purpose,
         budget_flexibility,next_action,lost_reason,property_category,preferred_developer,preferred_project,priority,
         created_at,updated_at,created_by,assigned_to
-        ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
-        (assigned,name,phone,clean(f.get("project")),clean(f.get("offered_price")),clean(f.get("budget")),clean(f.get("unit_type")),
+        ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+        (assigned,name,phone,email,clean(f.get("project")),clean(f.get("offered_price")),clean(f.get("budget")),clean(f.get("unit_type")),
          clean(f.get("notes")),followup_utc,clean(f.get("status")) or "Pending",clean(f.get("source")),
          clean(f.get("temperature")) or "Warm",primary_loc,clean(f.get("preferred_unit_type")),
          psmin,psmax,clean(f.get("bedrooms")),bathrooms,clean(f.get("purpose")),clean(f.get("budget_flexibility")) or "Flexible",
@@ -674,6 +682,12 @@ def edit_client(client_id):
             conn.close()
             flash(phone_err, "error")
             return redirect(url_for("client_detail", client_id=client_id))
+    # Task 5: optional client email, format check only (see add_client).
+    email = clean(f.get("email"))
+    if email and not is_valid_email(email):
+        conn.close()
+        flash("Enter a valid email address.", "error")
+        return redirect(url_for("client_detail", client_id=client_id))
     psmin,psmax=parse_space_text(f.get("preferred_space","")); now=utc_now_naive().isoformat()
     followup_raw = clean(f.get("followup_at"))
     followup_utc, followup_err = cairo_local_to_utc_naive(followup_raw)
@@ -704,11 +718,11 @@ def edit_client(client_id):
     preferred_project = clean(f.get("preferred_project"))
     bathrooms = clean(f.get("bathrooms"))
     priority = clean(f.get("priority")) or "Normal"
-    conn.execute("""UPDATE clients SET broker_id=?,assigned_to=?,name=?,phone=?,budget=?,project=?,offered_price=?,unit_type=?,source=?,
+    conn.execute("""UPDATE clients SET broker_id=?,assigned_to=?,name=?,phone=?,email=?,budget=?,project=?,offered_price=?,unit_type=?,source=?,
         temperature=?,preferred_location=?,preferred_unit_type=?,preferred_space_min=?,preferred_space_max=?,bedrooms=?,bathrooms=?,purpose=?,
         budget_flexibility=?,next_action=?,followup_at=?,notes=?,property_category=?,preferred_developer=?,preferred_project=?,priority=?,
         updated_at=? WHERE id=?""",
-        (assigned,assigned,clean(f.get("name")),clean(f.get("phone")),clean(f.get("budget")),clean(f.get("project")),
+        (assigned,assigned,clean(f.get("name")),clean(f.get("phone")),email,clean(f.get("budget")),clean(f.get("project")),
          clean(f.get("offered_price")),clean(f.get("unit_type")),clean(f.get("source")),clean(f.get("temperature")) or "Warm",
          primary_loc,clean(f.get("preferred_unit_type")),psmin,psmax,clean(f.get("bedrooms")),bathrooms,
          clean(f.get("purpose")),clean(f.get("budget_flexibility")) or "Flexible",clean(f.get("next_action")) or "Follow Up",

@@ -1,5 +1,6 @@
 """Broker Portal v20 — utils: pure helpers (no Flask, no DB, no portal imports)."""
 import json
+import os
 import re
 from datetime import datetime, timezone
 
@@ -32,6 +33,27 @@ def utc_now_naive():
     return datetime.now(timezone.utc).replace(tzinfo=None)
 
 
+def coerce_now_utc(now_utc):
+    """Coerce a `now` argument to a naive UTC datetime.
+
+    Accepts None (real wall-clock now), a datetime (aware ones are
+    converted to UTC), or an ISO string (a trailing 'Z' is stripped).
+    Shared by portal.notifications and portal.reminders so the parsing
+    rules live in exactly one place.
+    """
+    if now_utc is None:
+        return datetime.now(timezone.utc).replace(tzinfo=None)
+    if isinstance(now_utc, datetime):
+        dt = now_utc
+        if dt.tzinfo is not None:
+            dt = dt.astimezone(timezone.utc).replace(tzinfo=None)
+        return dt
+    dt = datetime.fromisoformat(str(now_utc).replace("Z", ""))
+    if dt.tzinfo is not None:
+        dt = dt.astimezone(timezone.utc).replace(tzinfo=None)
+    return dt
+
+
 def utc_now_sql():
     """UTC now as 'YYYY-MM-DD HH:MM:SS' (SQLite datetime() text format)."""
     return utc_now_naive().strftime("%Y-%m-%d %H:%M:%S")
@@ -41,6 +63,32 @@ def clean(v):
     if v is None:
         return ""
     return str(v).strip()
+
+
+_EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+
+
+def is_valid_email(email):
+    """Format-only email check: local@domain.tld. No deliverability check."""
+    return bool(_EMAIL_RE.match(clean(email)))
+
+
+def allowed_team_email_domains():
+    """Domains team accounts (admin/broker) may use, from the
+    ALLOWED_EMAIL_DOMAINS env var (comma-separated, default gmail.com), so a
+    buying company can allow its own domain. Read on every call, never at
+    import time. This rule never applies to client emails."""
+    raw = os.environ.get("ALLOWED_EMAIL_DOMAINS") or "gmail.com"
+    return [d.strip().lower() for d in raw.split(",") if d.strip()]
+
+
+def is_allowed_team_email(email):
+    """True when the address is well-formed and its domain is allowed for
+    team accounts."""
+    if not is_valid_email(email):
+        return False
+    domain = clean(email).lower().rsplit("@", 1)[-1]
+    return domain in allowed_team_email_domains()
 
 
 def normalize_phone(raw):

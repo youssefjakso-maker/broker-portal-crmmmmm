@@ -7,21 +7,9 @@ app.py re-exports generate_followup_notifications; behaviour is unchanged.
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
+from .utils import coerce_now_utc as _coerce_now_utc
+
 CAIRO_TZ = ZoneInfo("Africa/Cairo")
-
-
-def _coerce_now_utc(now_utc):
-    if now_utc is None:
-        return datetime.now(timezone.utc).replace(tzinfo=None)
-    if isinstance(now_utc, datetime):
-        dt = now_utc
-        if dt.tzinfo is not None:
-            dt = dt.astimezone(timezone.utc).replace(tzinfo=None)
-        return dt
-    dt = datetime.fromisoformat(str(now_utc).replace("Z", ""))
-    if dt.tzinfo is not None:
-        dt = dt.astimezone(timezone.utc).replace(tzinfo=None)
-    return dt
 
 
 def _cairo_day_bounds(day_iso):

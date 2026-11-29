@@ -6,7 +6,8 @@ This module exists so existing imports keep working unchanged:
 name the v19 module exposed, with identical behaviour.
 """
 from portal import app, create_app
-from portal.notifications import _coerce_now_utc, generate_followup_notifications
+from portal.notifications import generate_followup_notifications
+from portal.utils import coerce_now_utc as _coerce_now_utc
 
 # Original v19 imports, kept verbatim so imported names stay available.
 from flask import Flask, render_template, request, redirect, url_for, session, flash, jsonify, abort, send_file

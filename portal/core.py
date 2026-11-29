@@ -15,7 +15,7 @@ from zoneinfo import ZoneInfo
 
 from .utils import clean, utc_now_naive
 
-_FEATURE_KEYS = ("reports", "reminders", "attachments", "kanban", "saved_match", "client_import", "i18n", "ai_assist")
+_FEATURE_KEYS = ("reports", "reminders", "attachments", "kanban", "saved_match", "client_import", "i18n", "ai_assist", "email")
 
 
 def _load_features():
@@ -148,6 +148,32 @@ def session_secret():
 app.secret_key = session_secret()
 
 
+def reminder_token():
+    """Return the configured reminder-run token, or None when unset.
+
+    Mirrors the BROKER_PORTAL_SECRET length rule: a configured token
+    shorter than 32 characters fails startup with RuntimeError. The
+    endpoint re-reads the variable on every request (via this helper)
+    so tests can change it with monkeypatch.setenv.
+    """
+    configured = os.environ.get("BROKER_PORTAL_REMINDER_TOKEN")
+    if not configured:
+        return None
+    if len(configured) < 32:
+        raise RuntimeError(
+            "BROKER_PORTAL_REMINDER_TOKEN is too short "
+            f"({len(configured)} characters); it must be at least "
+            "32 characters long. Set BROKER_PORTAL_REMINDER_TOKEN to a fresh "
+            "random value of at least 32 characters and restart the portal."
+        )
+    return configured
+
+
+# Fail fast at startup when a token is configured but too short, exactly
+# like the BROKER_PORTAL_SECRET check above.
+reminder_token()
+
+
 def _load_timezone(key):
     """Load a timezone, failing with an actionable message when tzdata is absent."""
     try:
@@ -273,6 +299,12 @@ app.jinja_env.globals["csrf_token"] = get_csrf_token
 
 @app.before_request
 def csrf_protect():
+    # run_reminders authenticates with its own bearer token
+    # (X-Reminder-Token); it is not a browser form and takes no session CSRF.
+    # Endpoint name is bare ("run_reminders"): blueprints are registered
+    # with name="" in portal/__init__.py, so there is no "admin." prefix.
+    if request.endpoint == "run_reminders":
+        return
     if request.method in ("POST", "PUT", "PATCH", "DELETE"):
         sent = request.form.get("csrf_token") or request.headers.get("X-CSRF-Token", "")
         expected = session.get("_csrf", "")
@@ -328,3 +360,27 @@ def login_failed(email):
 
 def login_succeeded(email):
     _LOGIN_FAILS.pop(_login_key(email), None)
+
+
+# Password-reset throttle: 5 requests per (IP, email) within 15 minutes ->
+# locked for the rest of the window. Parallel to the login throttle above;
+# every forgot-password POST counts, whether or not the email exists, so
+# the throttle itself never reveals whether an account exists.
+_RESET_FAILS = {}
+
+
+RESET_MAX_FAILS = 5
+
+
+RESET_WINDOW = 15 * 60
+
+
+def reset_locked(email):
+    now = time.time()
+    fails = [t for t in _RESET_FAILS.get(_login_key(email), []) if now - t < RESET_WINDOW]
+    _RESET_FAILS[_login_key(email)] = fails
+    return len(fails) >= RESET_MAX_FAILS
+
+
+def reset_failed(email):
+    _RESET_FAILS.setdefault(_login_key(email), []).append(time.time())

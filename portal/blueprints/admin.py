@@ -1,5 +1,6 @@
 """Broker Portal v20 — admin blueprint: uploads, versions, users, audit,
 manual projects, update intelligence, client import/duplicates."""
+import hmac
 import json
 import sqlite3
 import traceback
@@ -7,15 +8,17 @@ import uuid
 from pathlib import Path
 
 from flask import (
-    Blueprint, abort, flash, redirect, render_template, request, send_file,
+    Blueprint, abort, flash, jsonify, redirect, render_template, request, send_file,
     session, url_for,
 )
 from openpyxl import load_workbook
 from werkzeug.security import generate_password_hash
 
 from ..auth import login_required, log_audit
-from ..core import DATA, FEATURES, UPLOADS, _feature_enabled, upload_log
+from ..core import DATA, FEATURES, UPLOADS, _feature_enabled, reminder_token, upload_log
 from ..db import db
+from ..mail import send_mail
+from ..reminders import run_reminder_job
 from ..intelligence import (
     analyze_update_text,
     parse_project_summary,
@@ -25,8 +28,11 @@ from ..inventory import fetch_live_inventory, import_workbook, row_to_listing
 from ..inventory import _attachments_for_project
 from ..matching import run_saved_matches
 from ..utils import (
+    allowed_team_email_domains,
     canonical_unit_type,
     clean,
+    is_allowed_team_email,
+    is_valid_email,
     listing_uid,
     norm_header,
     normalize_location,
@@ -583,28 +589,66 @@ def users():
     if action=="create":
         email=clean(request.form.get("email")).lower()
         password=request.form.get("password","")
-        role="broker"
+        role=clean(request.form.get("role")).lower() or "broker"
         if not email or not password:
             flash("Email and password are required.", "error")
+        elif role not in ("admin", "broker"):
+            flash("Choose a role of admin or broker.", "error")
+        elif not is_valid_email(email):
+            flash("Enter a valid email address.", "error")
+        elif not is_allowed_team_email(email):
+            flash("Team accounts must use an allowed email domain: " + ", ".join(allowed_team_email_domains()) + ".", "error")
         elif len(password) < 10:
             flash("Broker passwords must contain at least 10 characters.", "error")
         else:
             try:
                 cur=conn.execute("INSERT INTO users(email,password_hash,role,created_at,must_change_password) VALUES(?,?,?,?,1)",
                              (email,generate_password_hash(password),role,utc_now_naive().isoformat()))
-                log_audit(conn,"Created broker account","user",cur.lastrowid,email)
-                conn.commit(); flash("Broker account created.", "success")
+                log_audit(conn,"Created admin account" if role=="admin" else "Created broker account","user",cur.lastrowid,email)
+                conn.commit(); flash("Admin account created." if role=="admin" else "Broker account created.", "success")
             except sqlite3.IntegrityError:
                 flash("That email already exists.", "error")
+    elif action=="email":
+        uid = request.form.get("user_id", type=int)
+        if uid is None or uid <= 0:
+            flash("Invalid user account selected.", "error")
+        else:
+            target=conn.execute("SELECT * FROM users WHERE id=?",(uid,)).fetchone()
+            new_email=clean(request.form.get("email")).lower()
+            if target is None:
+                flash("User account not found.", "error")
+            elif new_email == (target["email"] or "").lower():
+                flash("This is already the account's email.", "error")
+            elif not is_valid_email(new_email):
+                flash("Enter a valid email address.", "error")
+            elif not is_allowed_team_email(new_email):
+                flash("Team accounts must use an allowed email domain: " + ", ".join(allowed_team_email_domains()) + ".", "error")
+            elif conn.execute("SELECT id FROM users WHERE email=? AND id!=?",(new_email,uid)).fetchone():
+                flash("That email already exists.", "error")
+            else:
+                # Email change only: password and must_change_password are untouched.
+                conn.execute("UPDATE users SET email=? WHERE id=?",(new_email,uid))
+                log_audit(conn,"Changed user email","user",uid,f"{target['email']} -> {new_email}")
+                conn.commit(); flash("Email updated.", "success")
     elif action=="toggle":
         raw_uid = request.form.get("user_id", type=int)
         if raw_uid is None or raw_uid <= 0:
             flash("Invalid broker account selected.", "error")
         else:
             uid = raw_uid
-            if uid != session["user_id"]:
-                conn.execute("UPDATE users SET active=1-active WHERE id=? AND role='broker'",(uid,))
-                log_audit(conn,"Changed broker account status","user",uid)
+            target=conn.execute("SELECT id,role,active FROM users WHERE id=?",(uid,)).fetchone()
+            if target is None:
+                flash("User account not found.", "error")
+            elif target["role"]=="admin" and target["active"] and _active_admin_count(conn) <= 1:
+                # Checked before the self-guard: the last active admin can
+                # only ever be toggled by themselves, so this must fire first
+                # for the sole-admin case to report the real reason.
+                flash("Cannot deactivate the last active admin.", "error")
+            elif uid == session["user_id"]:
+                flash("You cannot deactivate your own account.", "error")
+            else:
+                conn.execute("UPDATE users SET active=1-active WHERE id=?",(uid,))
+                log_audit(conn,"Changed admin account status" if target["role"]=="admin" else "Changed broker account status","user",uid)
                 conn.commit()
                 flash("User status updated.", "success")
     elif action=="password":
@@ -614,17 +658,27 @@ def users():
             conn.close()
             return redirect(url_for("dashboard"))
         pw=request.form.get("password","")
-        if len(pw) < 10:
+        target=conn.execute("SELECT id,role,active FROM users WHERE id=?",(uid,)).fetchone()
+        if target is None:
+            flash("User account not found.", "error")
+        elif len(pw) < 10:
             flash("Broker passwords must contain at least 10 characters.", "error")
+        elif target["role"]=="admin" and target["active"] and _active_admin_count(conn) <= 1:
+            flash("Cannot reset the password of the last active admin.", "error")
         else:
-            updated=conn.execute("UPDATE users SET password_hash=?, must_change_password=1 WHERE id=? AND role='broker'",(generate_password_hash(pw),uid))
+            updated=conn.execute("UPDATE users SET password_hash=?, must_change_password=1 WHERE id=?",(generate_password_hash(pw),uid))
             if updated.rowcount:
-                log_audit(conn,"Reset broker password","user",uid)
+                log_audit(conn,"Reset admin password" if target["role"]=="admin" else "Reset broker password","user",uid)
                 conn.commit(); flash("Password updated.", "success")
             else:
                 flash("Broker account not found.", "error")
     conn.close()
     return redirect(url_for("dashboard"))
+
+
+def _active_admin_count(conn):
+    """Number of active admin accounts. Guards toggle/password of the last one."""
+    return conn.execute("SELECT COUNT(*) FROM users WHERE role='admin' AND active=1").fetchone()[0]
 
 
 def _parse_client_import(path):
@@ -635,7 +689,7 @@ def _parse_client_import(path):
     headers = [norm_header(v) for v in next(rows_iter, [])]
     idx = {}
     for col, h in enumerate(headers):
-        if h in ("name", "phone", "budget", "location", "unit type", "status", "temperature", "notes"):
+        if h in ("name", "phone", "budget", "location", "unit type", "status", "temperature", "notes", "email"):
             idx.setdefault(h, col)
     rows, errors = [], []
     for lineno, r in enumerate(rows_iter, start=2):
@@ -648,11 +702,17 @@ def _parse_client_import(path):
         if not name or not phone:
             errors.append(f"Row {lineno}: name and phone are required.")
             continue
+        # Task 5: optional email column; format check only, never the
+        # team-accounts domain rule. An invalid email rejects the row.
+        email = _get("email")
+        if email and not is_valid_email(email):
+            errors.append(f"Row {lineno}: email address is not valid.")
+            continue
         rows.append({"name": name, "phone": phone, "budget": _get("budget"),
                      "location": _get("location"), "unit_type": _get("unit type"),
                      "status": _get("status") or "Pending",
                      "temperature": _get("temperature") or "Warm",
-                     "notes": _get("notes"), "line": lineno})
+                     "notes": _get("notes"), "email": email, "line": lineno})
     return rows, errors
 
 
@@ -733,10 +793,10 @@ def client_import_confirm():
             if i not in selected:
                 continue
             conn.execute(
-                "INSERT INTO clients(broker_id,name,phone,project,budget,unit_type,notes,status,temperature,"
+                "INSERT INTO clients(broker_id,name,phone,email,project,budget,unit_type,notes,status,temperature,"
                 "preferred_location,preferred_unit_type,created_at,updated_at,created_by,assigned_to) "
-                "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
-                (session["user_id"], row["name"], row["phone"], "", row["budget"], row["unit_type"],
+                "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                (session["user_id"], row["name"], row["phone"], row.get("email") or "", "", row["budget"], row["unit_type"],
                  row["notes"], row["status"], row["temperature"], row["location"], row["unit_type"],
                  now, now, session["user_id"], session["user_id"]))
             imported += 1
@@ -798,3 +858,25 @@ def merge_client(client_id):
         conn.close()
     flash(f"Merged {src['name']} into {tgt['name']}. Opportunities and activities moved.", "success")
     return redirect(url_for("client_duplicates"))
+
+
+@bp.route("/internal/reminders/run", methods=["POST"])
+def run_reminders():
+    """Run the follow-up reminder job; called by the free external cron.
+
+    Authenticated ONLY by the X-Reminder-Token header, compared with
+    hmac.compare_digest against BROKER_PORTAL_REMINDER_TOKEN (see
+    portal.core.reminder_token). No login session and no CSRF token:
+    csrf_protect exempts this endpoint by name. Without the correct
+    token -> 401. When no token is configured, or the `email` feature
+    flag is off -> 404 (the endpoint does not exist). The token is
+    never logged. Runs inside a request context, so the broker mails
+    carry absolute client links. Returns the job counters as JSON.
+    """
+    token = reminder_token()
+    if not _feature_enabled("email") or not token:
+        abort(404)
+    sent = request.headers.get("X-Reminder-Token", "")
+    if not hmac.compare_digest(sent, token):
+        abort(401)
+    return jsonify(run_reminder_job(mailer=send_mail))

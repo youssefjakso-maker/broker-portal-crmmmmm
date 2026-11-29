@@ -200,6 +200,70 @@ Keys: `reports, reminders, attachments, kanban, saved_match,
 client_import, i18n, ai_assist`.
 Example: `BROKER_PORTAL_FEATURES=reports,reminders`.
 
+## Email (Gmail SMTP) and reminders
+
+Email features (forgot-password reset links, follow-up reminders to the
+broker and the client) send through Gmail SMTP (`smtp.gmail.com:587`,
+STARTTLS). There are no host/port variables — only these:
+
+| Variable | Meaning |
+|---|---|
+| `BROKER_PORTAL_MAIL_USER` | The Gmail address that sends the mail (e.g. the admin's Gmail). |
+| `BROKER_PORTAL_MAIL_PASSWORD` | A Gmail **App Password** (16 characters), **not** the account password. |
+| `BROKER_PORTAL_MAIL_FROM` | Optional display sender address; defaults to `BROKER_PORTAL_MAIL_USER`. |
+| `BROKER_PORTAL_REMINDER_TOKEN` | Shared secret for the reminder endpoint (below); at least 32 characters, randomly generated. |
+
+The `email` feature flag (see Feature flags above) must be on, and the
+mail user + password must be set, or no mail is sent.
+
+### Gmail App Password steps
+
+1. On the sending Gmail account, turn on **2-Step Verification**
+   (Google Account → Security).
+2. Still under Security, open **App Passwords**
+   (`myaccount.google.com/apppasswords`), generate one (app: Mail,
+   device: Other), and copy the 16-character code.
+3. Set that code as `BROKER_PORTAL_MAIL_PASSWORD`. Never use the
+   account's own password here.
+4. **Changing the Gmail account password invalidates the App
+   Password**: generate a new App Password and update
+   `BROKER_PORTAL_MAIL_PASSWORD` afterwards, or mail stops working.
+
+### Where to set the variables (security warning)
+
+Set mail variables as **Windows user environment variables** on the
+office host — via `setx` (e.g.
+`setx BROKER_PORTAL_MAIL_USER "you@gmail.com"`) or System Properties →
+Environment Variables — and, on the PythonAnywhere deployment, in the
+**Web tab** (environment variables section). **Never put them in any
+file inside the repo — not even `start_office.bat`**, because it is
+pushed to GitHub and shipped inside the release zip. The same applies
+to `BROKER_PORTAL_REMINDER_TOKEN`: generate it once, set the same
+value on the host serving the endpoint, and share it only with whoever
+configures the cron.
+
+### Scheduler (chosen setup): free external cron
+
+Reminder emails are sent by a free external cron service
+([cron-job.org](https://cron-job.org)) calling the portal every
+**15 minutes**:
+
+- URL: `POST https://jaksoo.pythonanywhere.com/internal/reminders/run`
+- Header: `X-Reminder-Token: <the BROKER_PORTAL_REMINDER_TOKEN value>`
+- No login session and no CSRF token — the header is the only auth
+  (wrong or missing token → 401; no token configured → 404).
+
+The cron targets the **PythonAnywhere deployment** (the preferred
+online copy). If the office copy later becomes the primary live copy,
+the scheduler target changes accordingly.
+
+### Fallback: no scheduler
+
+Without a cron, email reminders simply do not go out — but **in-system
+reminders already work today**: they are generated lazily (lazy
+generation) when the follow-up dashboard is opened, so the team still
+sees due follow-ups inside the portal.
+
 ## Tests
 
 ```bash

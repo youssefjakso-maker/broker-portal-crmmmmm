@@ -2,12 +2,33 @@
 from functools import wraps
 
 from flask import abort, flash, redirect, request, session, url_for
+from werkzeug.security import check_password_hash
 
-from .core import app  # noqa: F401  (re-exported for compatibility)
+from .core import DEFAULT_PASSWORDS, app  # noqa: F401  (re-exported for compatibility)
 from .db import db
 from .utils import clean, utc_now_naive
 
 VALID_ROLES = ("admin", "broker")
+
+
+def validate_new_password(new_password, current_password="", current_hash=None):
+    """Return an error message, or None when the new password is acceptable.
+
+    Shared by the change-password and reset-password routes: at least 10
+    characters, different from the current password, and not a default
+    password. The current password is supplied as plaintext by the
+    change-password form, or as the stored hash by the reset flow (where
+    the user does not know the old password).
+    """
+    if len(new_password) < 10:
+        return "Choose a password with at least 10 characters."
+    if new_password in DEFAULT_PASSWORDS.values():
+        return "Choose a different password from the current/default one."
+    if current_password and new_password == current_password:
+        return "Choose a different password from the current/default one."
+    if current_hash and check_password_hash(current_hash, new_password):
+        return "Choose a different password from the current/default one."
+    return None
 
 
 def load_session_user():

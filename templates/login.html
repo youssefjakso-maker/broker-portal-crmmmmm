@@ -21,7 +21,7 @@
           <label>{{ t('login.password') }}<input name="password" type="password" required></label>
           <button class="btn primary wide">{{ t('login.sign_in') }}</button>
         </form>
-        <p class="login-footnote">{{ t('login.forgot') }}</p>
+        <p class="login-footnote"><a href="{{ url_for('forgot_password') }}">{{ t('login.forgot') }}</a></p>
       </div>
     </div>
   </section>
