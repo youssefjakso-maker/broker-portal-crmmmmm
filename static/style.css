@@ -592,6 +592,17 @@ html.dark .login-form-side { background: var(--color-surface); }
 .dashboard-hero .eyebrow { color: #F26B74; }
 .dashboard-hero .btn:not(.primary) { background: rgba(255,255,255,0.08); border-color: rgba(255,255,255,0.18); color: var(--color-text-on-dark); }
 .dashboard-hero .btn:not(.primary):hover { background: rgba(255,255,255,0.14); border-color: rgba(255,255,255,0.28); color: var(--color-text-on-dark); }
+/* Hero primary fix (2026-11-30): the base .btn.primary is charcoal
+   #242424 on the charcoal hero #242424 = 1.0:1 — the button had no
+   visible edge, only floating white text. On the hero it is inverted
+   to Bone bg + Charcoal text (13.06:1 both ways, hover 15.52:1).
+   LITERAL hex only: html.dark redefines --color-bone to #1a1a1a, so
+   the token here would render near-black in dark mode. The hero is
+   charcoal in both themes, so this one rule fixes light AND dark.
+   Scoped through .hero-actions (0,4,0) so it beats the base rule and
+   the html.dark inversion (0,3,1) in both themes. */
+.dashboard-hero .hero-actions .btn.primary { background: #F1EBDD; border-color: #F1EBDD; color: #242424; }
+.dashboard-hero .hero-actions .btn.primary:hover { background: #FFFFFF; border-color: #FFFFFF; color: #242424; }
 .hero-actions { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; }
 .target-track { height: 10px; border-radius: var(--r-pill); background: var(--color-bone-soft); overflow: hidden; margin: var(--sp-3) 0 var(--sp-2); }
 .target-track span { display: block; height: 100%; width: var(--pct, 0%); background: var(--color-won); border-radius: var(--r-pill); transition: width var(--dur-base) var(--ease-out); }

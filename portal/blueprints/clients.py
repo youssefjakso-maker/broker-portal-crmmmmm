@@ -573,15 +573,17 @@ def add_client():
     # Task 5: client email is optional, but when given it must be a valid
     # format. Format check only — the team-accounts gmail-domain rule never
     # applies to client emails.
+    # Keys kept when the form re-renders after a validation error
+    # (Batch 5 Q16; followup_at added with the Add Client follow-up field).
+    _keep = ("name", "phone", "email", "budget", "preferred_space",
+             "bedrooms", "notes", "preferred_locations_text", "bathrooms",
+             "preferred_developer", "followup_at")
     email = clean(f.get("email"))
     if email and not is_valid_email(email):
         # Batch 5 (Q16): keep the submitted values instead of discarding the
         # whole form — the clients page re-renders them and opens the
         # "More details" section with the error next to the email field.
-        session["add_client_form"] = {k: f.get(k, "") for k in (
-            "name", "phone", "email", "budget", "preferred_space", "bedrooms",
-            "notes", "preferred_locations_text", "bathrooms",
-            "preferred_developer")}
+        session["add_client_form"] = {k: f.get(k, "") for k in _keep}
         session["add_client_email_error"] = True
         flash(t("flash.valid_email", current_lang()), "error")
         return redirect(url_for("clients"))
@@ -590,6 +592,7 @@ def add_client():
     followup_raw = clean(f.get("followup_at"))
     followup_utc, followup_err = cairo_local_to_utc_naive(followup_raw)
     if followup_err:
+        session["add_client_form"] = {k: f.get(k, "") for k in _keep}
         flash(terr(followup_err, current_lang()), "error")
         return redirect(url_for("clients"))
     conn=db()
