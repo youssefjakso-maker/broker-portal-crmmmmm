@@ -5,6 +5,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 from ..auth import VALID_ROLES, load_session_user, log_audit, login_required, validate_new_password
 from ..core import _feature_enabled, login_failed, login_locked, login_succeeded, reset_failed, reset_locked
 from ..db import db
+from ..i18n import current_lang, t, terr
 from ..mail import MailError, send_mail
 from ..password_reset import consume_reset_token, create_reset_token, verify_reset_token
 from ..utils import clean
@@ -26,7 +27,7 @@ def login():
         email = clean(request.form.get("email")).lower()
         password = request.form.get("password","")
         if login_locked(email):
-            flash("Too many failed attempts. Try again in 15 minutes.", "error")
+            flash(t("flash.login_locked", current_lang()), "error")
             return render_template("login.html"), 429
         conn=db()
         user=conn.execute("SELECT * FROM users WHERE lower(email)=? AND active=1",(email,)).fetchone()
@@ -38,7 +39,7 @@ def login():
             session["user_id"]=user["id"]; session["role"]=user["role"]; session["email"]=user["email"]
             return redirect(url_for("dashboard"))
         login_failed(email)
-        flash("Invalid email or password.", "error")
+        flash(t("flash.login_invalid", current_lang()), "error")
     return render_template("login.html")
 
 
@@ -52,16 +53,16 @@ def change_password():
         conn = db()
         user = conn.execute("SELECT password_hash FROM users WHERE id=?", (session["user_id"],)).fetchone()
         if not user or not check_password_hash(user["password_hash"], current):
-            flash("Current password is incorrect.", "error")
+            flash(t("flash.pwd_current_wrong", current_lang()), "error")
         elif (error := validate_new_password(new_password, current)):
-            flash(error, "error")
+            flash(terr(error, current_lang()), "error")
         elif new_password != confirm:
-            flash("The new passwords do not match.", "error")
+            flash(t("flash.pwd_mismatch", current_lang()), "error")
         else:
             conn.execute("UPDATE users SET password_hash=?, must_change_password=0 WHERE id=?", (generate_password_hash(new_password), session["user_id"]))
             log_audit(conn, "Changed own password", "user", session["user_id"])
             conn.commit()
-            flash("Your password has been updated.", "success")
+            flash(t("flash.pwd_updated", current_lang()), "success")
         conn.close()
     return render_template("change_password.html")
 
@@ -71,11 +72,12 @@ def forgot_password():
     if request.method == "POST":
         email = clean(request.form.get("email")).lower()
         if reset_locked(email):
-            flash("طلبات استعادة كثيرة جدًا. حاول مرة أخرى بعد 15 دقيقة.", "error")
+            flash(t("flash.reset_locked", current_lang()), "error")
             return render_template("forgot_password.html"), 429
         # Every request counts toward the throttle, whether or not the
         # email belongs to an account, so the throttle never leaks existence.
         reset_failed(email)
+        mail_failed = False
         conn = db()
         user = conn.execute("SELECT * FROM users WHERE lower(email)=? AND active=1", (email,)).fetchone()
         conn.close()
@@ -100,13 +102,19 @@ def forgot_password():
                 "If you did not request this, ignore this message."
             )
             try:
-                send_mail(user["email"], "Reset your Broker Portal password", body)
+                send_mail(user["email"], t("mail.reset_subject", current_lang()), body)
             except MailError as exc:
-                # Never reveal a mail failure to the user: log it and show
-                # the same generic message as a successful send.
+                # Q4: the mail did not go out — say so (and log it) instead
+                # of claiming the link was sent. The token still exists, so
+                # the user can retry once mail is configured.
                 current_app.logger.warning("Password-reset mail failed for %s: %s", email, exc)
-        # Identical response whether or not an account exists with this email.
-        flash("إن كان هناك حساب بهذا الإيميل، أُرسل رابط الاستعادة", "success")
+                mail_failed = True
+        if mail_failed:
+            flash(t("flash.reset_mail_failed", current_lang()), "error")
+        else:
+            # Identical response whether or not an account exists with this
+            # email (anti-enumeration); only a real mail failure differs.
+            flash(t("flash.reset_sent", current_lang()), "success")
     return render_template("forgot_password.html")
 
 
@@ -126,9 +134,9 @@ def reset_password():
                 return render_template("reset_password.html", token_valid=False), 400
             error = validate_new_password(new_password, current_hash=user["password_hash"])
             if error:
-                flash(error, "error")
+                flash(terr(error, current_lang()), "error")
             elif new_password != confirm:
-                flash("The new passwords do not match.", "error")
+                flash(t("flash.pwd_mismatch", current_lang()), "error")
             else:
                 # Consume only on a valid new password, so a rejected
                 # attempt does not burn the token. consume is guarded by
@@ -139,7 +147,7 @@ def reset_password():
                              (generate_password_hash(new_password), user_id))
                 log_audit(conn, "Reset password via email link", "user", user_id)
                 conn.commit()
-                flash("تمت إعادة تعيين كلمة المرور. سجّل الدخول بكلمة المرور الجديدة.", "success")
+                flash(t("flash.reset_done", current_lang()), "success")
                 return redirect(url_for("login"))
         return render_template("reset_password.html", token_valid=True)
     finally:
@@ -153,7 +161,6 @@ def logout():
 
 
 @bp.route("/lang/<lang>")
-@login_required()
 def set_language(lang):
     if not _feature_enabled("i18n"):
         abort(404)

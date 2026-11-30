@@ -19,6 +19,8 @@ audit actions (generated in app.py / stored in the DB), Smart Match reasons
 numbers, prices and codes.
 """
 
+import re
+
 STRINGS = {
     "nav.dashboard": {"en": "Dashboard", "ar": "لوحة المتابعة"},
     "nav.projects": {"en": "Projects", "ar": "المشاريع"},
@@ -31,6 +33,7 @@ STRINGS = {
     "nav.change_password": {"en": "Change password", "ar": "تغيير كلمة المرور"},
     "nav.sign_out": {"en": "Sign out", "ar": "تسجيل الخروج"},
     "common.cancel": {"en": "Cancel", "ar": "إلغاء"},
+    "common.close": {"en": "Close", "ar": "إغلاق"},
     "common.delete": {"en": "Delete", "ar": "حذف"},
     "common.search": {"en": "Search", "ar": "بحث"},
     "common.not_specified": {"en": "Not specified", "ar": "غير محدد"},
@@ -52,6 +55,7 @@ STRINGS = {
     "common.account": {"en": "Account", "ar": "حساب"},
     "common.system": {"en": "System", "ar": "النظام"},
     "common.delete_confirm_client": {"en": "Delete this client? This cannot be undone.", "ar": "حذف هذا العميل؟ لا يمكن التراجع عن هذا الإجراء."},
+    "common.confirm_change_email": {"en": "Change the email for this account to the new address?", "ar": "تغيير بريد هذا الحساب إلى العنوان الجديد؟"},
     "common.shown": {"en": "shown", "ar": "ظاهر"},
     "common.matches": {"en": "matches", "ar": "مطابقة"},
     "common.fit": {"en": "fit", "ar": "توافق"},
@@ -77,6 +81,10 @@ STRINGS = {
     "base.toggle_theme": {"en": "Toggle theme", "ar": "تبديل المظهر"},
     "base.close_menu": {"en": "Close menu", "ar": "إغلاق القائمة"},
     "base.open_menu": {"en": "Open menu", "ar": "فتح القائمة"},
+    "base.skip_to_content": {"en": "Skip to main content", "ar": "تخطَّ إلى المحتوى الرئيسي"},
+    "base.main_navigation": {"en": "Main navigation", "ar": "التنقل الرئيسي"},
+    "base.search_no_results": {"en": "No results found", "ar": "لا توجد نتائج"},
+    "base.search_results": {"en": "{count} results", "ar": "عدد النتائج: {count}"},
     # --- dashboard ---
     "dash.followups_today": {"en": "Today's follow-ups", "ar": "متابعات اليوم"},
     "dash.live_projects": {"en": "Live projects", "ar": "المشاريع النشطة"},
@@ -98,12 +106,12 @@ STRINGS = {
     "dash.total_clients": {"en": "total clients", "ar": "إجمالي العملاء"},
     "dash.calls_attention": {"en": "Calls that need attention", "ar": "مكالمات تحتاج إلى انتباه"},
     "dash.action_center": {"en": "ACTION CENTER", "ar": "مركز الإجراءات"},
-    "dash.view_followups": {"en": "View follow-ups →", "ar": "عرض المتابعات ←"},
+    "dash.view_followups": {"en": "View follow-ups", "ar": "عرض المتابعات"},
     "dash.call": {"en": "Call", "ar": "اتصال"},
     "dash.done": {"en": "Done", "ar": "تم"},
     "dash.clear_now": {"en": "You're clear for now.", "ar": "لا يوجد شيء معلق الآن."},
     "dash.no_overdue": {"en": "No overdue follow-ups at the moment.", "ar": "لا توجد متابعات متأخرة حاليًا."},
-    "dash.open_client_sheet": {"en": "Open Client Sheet →", "ar": "فتح جدول العملاء ←"},
+    "dash.open_client_sheet": {"en": "Open Client Sheet", "ar": "فتح جدول العملاء"},
     "dash.quick_actions": {"en": "QUICK ACTIONS", "ar": "إجراءات سريعة"},
     "dash.jump_in": {"en": "Jump in", "ar": "ابدأ"},
     "dash.add_client_desc": {"en": "Create a lead and schedule the next call.", "ar": "أنشئ عميلًا محتملًا وحدد المكالمة التالية."},
@@ -116,7 +124,7 @@ STRINGS = {
     "dash.crm": {"en": "CRM", "ar": "إدارة العملاء"},
     "dash.recent_clients": {"en": "Recent clients", "ar": "العملاء الجدد"},
     "dash.no_clients_yet": {"en": "No clients added yet.", "ar": "لم تتم إضافة عملاء بعد."},
-    "dash.add_first_client": {"en": "Add your first client →", "ar": "أضف أول عميل ←"},
+    "dash.add_first_client": {"en": "Add your first client", "ar": "أضف أول عميل"},
     "dash.today": {"en": "TODAY", "ar": "اليوم"},
     "dash.upcoming_calls": {"en": "Upcoming calls", "ar": "المكالمات القادمة"},
     "dash.inventory": {"en": "Inventory", "ar": "المخزون"},
@@ -128,14 +136,16 @@ STRINGS = {
     "login.private": {"en": "Private workspace · Authorized brokers only", "ar": "مساحة عمل خاصة · للوسطاء المعتمدين فقط"},
     "login.internal": {"en": "Internal access", "ar": "دخول داخلي"},
     "login.sign_in": {"en": "Sign in", "ar": "تسجيل الدخول"},
-    "login.desc": {"en": "Use your company email and password.", "ar": "استخدم بريدك الإلكتروني وكلمة المرور الخاصة بالشركة."},
+    "login.desc": {"en": "Use your work email (Gmail) and password.", "ar": "استخدم بريد العمل (Gmail) وكلمة المرور."},
     "login.email": {"en": "Email", "ar": "البريد الإلكتروني"},
     "login.password": {"en": "Password", "ar": "كلمة المرور"},
     "login.forgot": {"en": "Forgot your password?", "ar": "نسيت كلمة المرور؟"},
+    "login.show_password": {"en": "Show password", "ar": "إظهار كلمة المرور"},
+    "login.hide_password": {"en": "Hide password", "ar": "إخفاء كلمة المرور"},
     # --- forgot / reset password ---
     "forgot.eyebrow": {"en": "PASSWORD RESET", "ar": "إعادة تعيين كلمة المرور"},
     "forgot.title": {"en": "Forgot your password?", "ar": "نسيت كلمة المرور؟"},
-    "forgot.hint": {"en": "Enter your company email and we'll send you a reset link, valid for 60 minutes.", "ar": "أدخل بريدك الإلكتروني وسنرسل لك رابط إعادة تعيين صالحًا لمدة 60 دقيقة."},
+    "forgot.hint": {"en": "Enter your work email (Gmail) and we'll send you a reset link, valid for 60 minutes.", "ar": "أدخل بريد العمل (Gmail) وسنرسل لك رابط إعادة تعيين صالحًا لمدة 60 دقيقة."},
     "forgot.email": {"en": "Email", "ar": "البريد الإلكتروني"},
     "forgot.submit": {"en": "Send reset link", "ar": "إرسال رابط الاستعادة"},
     "forgot.back": {"en": "Back to sign in", "ar": "العودة إلى تسجيل الدخول"},
@@ -144,12 +154,14 @@ STRINGS = {
     "reset.hint": {"en": "Use a unique password with at least 10 characters.", "ar": "استخدم كلمة مرور فريدة لا تقل عن 10 أحرف."},
     "reset.new": {"en": "New password", "ar": "كلمة المرور الجديدة"},
     "reset.confirm": {"en": "Confirm new password", "ar": "تأكيد كلمة المرور الجديدة"},
-    "reset.submit": {"en": "Reset password", "ar": "إعادة تعيين كلمة المرور"},
+    "reset.submit": {"en": "Set new password", "ar": "تعيين كلمة مرور جديدة"},
     "reset.invalid": {"en": "This reset link is invalid or has expired. Request a new one.", "ar": "رابط الاستعادة غير صالح أو منتهي الصلاحية. اطلب رابطًا جديدًا."},
     "reset.request_new": {"en": "Request a new reset link", "ar": "اطلب رابط استعادة جديدًا"},
     # --- follow-up reminder emails (Task 6) ---
     "mail.reminder_broker_subject": {"en": "Follow-up reminder: {name}", "ar": "تذكير بمتابعة: {name}"},
     "mail.reminder_client_subject": {"en": "Reminder: your scheduled call", "ar": "تذكير: مكالمتك المجدولة"},
+    # --- password-reset mail (Batch 7 / Q25): subject via i18n, not hardcoded ---
+    "mail.reset_subject": {"en": "Reset your Broker Portal password", "ar": "إعادة تعيين كلمة المرور في Broker Portal"},
     # --- change password ---
     "pwd.eyebrow": {"en": "ACCOUNT SECURITY", "ar": "أمان الحساب"},
     "pwd.title": {"en": "Change password", "ar": "تغيير كلمة المرور"},
@@ -158,6 +170,11 @@ STRINGS = {
     "pwd.new": {"en": "New password", "ar": "كلمة المرور الجديدة"},
     "pwd.confirm": {"en": "Confirm new password", "ar": "تأكيد كلمة المرور الجديدة"},
     "pwd.update": {"en": "Update password", "ar": "تحديث كلمة المرور"},
+    # --- error pages (Batch 7 / Q29) ---
+    "error.not_found_title": {"en": "Page not found", "ar": "الصفحة غير موجودة"},
+    "error.not_found_msg": {"en": "This page doesn't exist or was moved.", "ar": "هذه الصفحة غير موجودة أو تم نقلها."},
+    "error.server_title": {"en": "Something went wrong", "ar": "حدث خطأ ما"},
+    "error.server_msg": {"en": "The server hit a problem. Try again, or go back to the dashboard.", "ar": "واجه الخادم مشكلة. حاول مرة أخرى أو عُد إلى لوحة المتابعة."},
     # --- clients list ---
     "clients.eyebrow": {"en": "CRM WORKSPACE", "ar": "مساحة عمل العملاء"},
     "clients.title": {"en": "Clients", "ar": "العملاء"},
@@ -263,6 +280,7 @@ STRINGS = {
     "client.budget_label_full": {"en": "Total Budget (EGP) — Full Property Price", "ar": "إجمالي الميزانية (جنيه) — السعر الكامل للعقار"},
     "client.saved_on": {"en": "saved", "ar": "حُفظ في"},
     "client.activity": {"en": "ACTIVITY", "ar": "النشاط"},
+    "client.activity_type": {"en": "Activity type", "ar": "نوع النشاط"},
     "client.timeline": {"en": "Timeline", "ar": "الخط الزمني"},
     "client.activity_ph": {"en": "What happened? What is the next move?", "ar": "ماذا حدث؟ وما الخطوة التالية؟"},
     "client.add_activity": {"en": "Add activity", "ar": "إضافة نشاط"},
@@ -378,6 +396,7 @@ STRINGS = {
     "project.no_units": {"en": "No units are currently available in this project.", "ar": "لا توجد وحدات متاحة حاليًا في هذا المشروع."},
     # --- listing detail ---
     "listing.manual_entry": {"en": "MANUAL ENTRY", "ar": "إدخال يدوي"},
+    "listing.favorite_toggle": {"en": "Toggle favourite", "ar": "تبديل المفضلة"},
     "listing.manual_override": {"en": "MANUAL OVERRIDE", "ar": "تجاوز يدوي"},
     "listing.price_m2": {"en": "Price / m²", "ar": "سعر المتر"},
     "listing.space": {"en": "Space", "ar": "المساحة"},
@@ -526,6 +545,7 @@ STRINGS = {
     "admin.new_pw_ph": {"en": "New password", "ar": "كلمة مرور جديدة"},
     "admin.admin_accounts": {"en": "Admin accounts", "ar": "حسابات المسؤولين"},
     "admin.change_email": {"en": "Change email", "ar": "تغيير البريد الإلكتروني"},
+    "admin.email_confirm_ph": {"en": "Re-type new email", "ar": "أعد كتابة البريد الإلكتروني الجديد"},
     "admin.no_admins": {"en": "No admin accounts.", "ar": "لا توجد حسابات مسؤولين."},
     # --- reports ---
     "reports.eyebrow": {"en": "REPORTS", "ar": "التقارير"},
@@ -560,6 +580,7 @@ STRINGS = {
     "reports.status": {"en": "Status", "ar": "الحالة"},
     "reports.count": {"en": "Count", "ar": "العدد"},
     "reports.no_opps_period": {"en": "No opportunities in this period.", "ar": "لا توجد فرص في هذه الفترة."},
+    "reports.add_from_client": {"en": "Add one from a client record", "ar": "أضف فرصة من سجل عميل"},
     # --- printable report ---
     "rp.print": {"en": "Print / Save as PDF", "ar": "طباعة / حفظ كـ PDF"},
     "rp.pdf_path": {"en": "PDF path: this is a printable HTML report. In the print dialog choose “Save as PDF” as the destination. No extra software or service is used.", "ar": "مسار PDF: هذا تقرير HTML قابل للطباعة. في نافذة الطباعة اختر «حفظ كـ PDF» كوجهة. لا يُستخدم أي برنامج أو خدمة إضافية."},
@@ -591,12 +612,13 @@ STRINGS = {
     "kanban.stage": {"en": "STAGE", "ar": "المرحلة"},
     "kanban.no_opps": {"en": "No opportunities", "ar": "لا توجد فرص"},
     "kanban.move_failed": {"en": "Could not move this opportunity.", "ar": "تعذّر نقل هذه الفرصة."},
+    "kanban.add_from_client": {"en": "Add one from a client record", "ar": "أضف فرصة من سجل عميل"},
     # --- AI assist ---
     "ai.eyebrow": {"en": "AI ASSIST — LOCAL ONLY, HUMAN REVIEWS", "ar": "مساعد الذكاء الاصطناعي — محلي فقط، ويراجعه الإنسان"},
     "ai.title": {"en": "Lead score & message drafts", "ar": "نقاط العميل المحتمل ومسودات الرسائل"},
     "ai.sub": {"en": "Rule-based scoring on data already in this system. No client data is sent to any external service. Drafts are saved as activities only after you review them — nothing is sent automatically.", "ar": "تقييم قائم على قواعد وبيانات موجودة في هذا النظام. لا تُرسل أي بيانات عميل إلى أي خدمة خارجية. تُحفظ المسودات كأنشطة فقط بعد مراجعتك — ولا يُرسل شيء تلقائيًا."},
     "ai.lead_seriousness": {"en": "Lead seriousness:", "ar": "جدية العميل المحتمل:"},
-    "ai.weights": {"en": "Weights: recency 30 · profile completeness 25 · completed follow-ups 25 · budget match 20. This is a helper ranking, not a judgement on the client.", "ar": "الأوزان: الحداثة 30 · اكتمال الملف 25 · المتابعات المكتملة 25 · مطابقة الميزانية 20. هذا ترتيب مساعد، وليس حكمًا على العميل."},
+    "ai.weights": {"en": "Weights: recency 30, profile completeness 25, completed follow-ups 25, budget match 20. This is a helper ranking, not a judgement on the client.", "ar": "الأوزان: الحداثة 30، اكتمال الملف 25، المتابعات المكتملة 25، مطابقة الميزانية 20. هذا ترتيب مساعد، وليس حكمًا على العميل."},
     "ai.draft_followup": {"en": "Draft follow-up message", "ar": "مسودة رسالة المتابعة"},
     "ai.draft_followup_hint": {"en": "Built only from this client's and the unit's real data. Edit it, then save as an activity.", "ar": "مبنية فقط على بيانات هذا العميل والوحدة الحقيقية. عدّلها، ثم احفظها كنشاط."},
     "ai.save_draft": {"en": "Save draft as activity", "ar": "حفظ المسودة كنشاط"},
@@ -610,11 +632,11 @@ STRINGS = {
     "ai_import.paste_info": {"en": "Paste project information", "ar": "الصق معلومات المشروع"},
     "ai_import.paste_hint": {"en": "Keep the original wording. You can paste mixed Arabic/English notes, prices and payment details.", "ar": "احتفظ بالصياغة الأصلية. يمكنك لصق ملاحظات مختلطة بالعربية/الإنجليزية وأسعار وتفاصيل دفع."},
     "ai_import.analyze_note": {"en": "Analyze creates a draft only. It does not save inventory.", "ar": "التحليل ينشئ مسودة فقط. ولا يحفظ المخزون."},
-    "ai_import.analyze": {"en": "Analyze Summary →", "ar": "تحليل الملخص ←"},
+    "ai_import.analyze": {"en": "Analyze Summary", "ar": "تحليل الملخص"},
     "ai_import.step2": {"en": "02 · PROJECT REVIEW", "ar": "02 · مراجعة المشروع"},
     "ai_import.review_details": {"en": "Review project details", "ar": "مراجعة تفاصيل المشروع"},
     "ai_import.review_hint": {"en": "All fields are editable. Missing information stays blank; nothing is guessed.", "ar": "كل الحقول قابلة للتعديل. المعلومات الناقصة تظل فارغة؛ ولا يتم تخمين أي شيء."},
-    "ai_import.draft_not_saved": {"en": "DRAFT · NOT SAVED", "ar": "مسودة · غير محفوظة"},
+    "ai_import.draft_not_saved": {"en": "DRAFT, NOT SAVED", "ar": "مسودة، غير محفوظة"},
     "ai_import.f_project_name": {"en": "Project name", "ar": "اسم المشروع"},
     "ai_import.f_developer": {"en": "Developer", "ar": "المطور"},
     "ai_import.f_location": {"en": "Controlled area / Location", "ar": "المنطقة الخاضعة / الموقع"},
@@ -630,7 +652,7 @@ STRINGS = {
     "ai_import.units_detected": {"en": "unit record(s) detected", "ar": "سجل وحدة تم اكتشافه"},
     "ai_import.units_hint": {"en": "Each unit is created under this project. Check its area, price, type and payment plan.", "ar": "تُنشأ كل وحدة ضمن هذا المشروع. تحقق من مساحتها وسعرها ونوعها وخطة دفعها."},
     "ai_import.unit": {"en": "UNIT", "ar": "وحدة"},
-    "ai_import.extracted_review": {"en": "EXTRACTED · REVIEW REQUIRED", "ar": "مستخرج · يحتاج مراجعة"},
+    "ai_import.extracted_review": {"en": "EXTRACTED, REVIEW REQUIRED", "ar": "مستخرج، يحتاج مراجعة"},
     "ai_import.unit_type": {"en": "Unit type", "ar": "نوع الوحدة"},
     "ai_import.built_area": {"en": "Built-up area", "ar": "المساحة المبنية"},
     "ai_import.total_price": {"en": "Total price", "ar": "السعر الإجمالي"},
@@ -673,9 +695,10 @@ STRINGS = {
     # --- client import ---
     "import.eyebrow": {"en": "CLIENT IMPORT", "ar": "استيراد العملاء"},
     "import.title": {"en": "Import clients from Excel", "ar": "استيراد العملاء من إكسل"},
-    "import.sub": {"en": "Upload a workbook with columns: Name, Phone, Budget, Location, Unit Type, Status, Temperature. Review the draft first — nothing is saved until you confirm. Duplicates are detected by normalised phone; nothing is ever deleted automatically.", "ar": "ارفع مصنفًا بالأعمدة: الاسم، الهاتف، الميزانية، الموقع، نوع الوحدة، الحالة، درجة الاهتمام. راجع المسودة أولًا — لا يُحفظ شيء حتى تؤكد. تُكتشف المكررات حسب الهاتف الموحد؛ ولا يُحذف أي شيء تلقائيًا أبدًا."},
+    "import.sub": {"en": "Upload a workbook with columns: Name, Phone, Budget, Location, Unit Type, Status, Temperature | Email. Review the draft first — nothing is saved until you confirm. Duplicates are detected by normalised phone; nothing is ever deleted automatically.", "ar": "ارفع مصنفًا بالأعمدة: الاسم، الهاتف، الميزانية، الموقع، نوع الوحدة، الحالة، درجة الاهتمام | البريد الإلكتروني. راجع المسودة أولًا — لا يُحفظ شيء حتى تؤكد. تُكتشف المكررات حسب الهاتف الموحد؛ ولا يُحذف أي شيء تلقائيًا أبدًا."},
     "import.excel_file": {"en": "Excel file (.xlsx)", "ar": "ملف إكسل (.xlsx)"},
-    "import.template_cols": {"en": "Template columns: Name | Phone | Budget | Location | Unit Type | Status | Temperature | Notes", "ar": "أعمدة القالب: الاسم | الهاتف | الميزانية | الموقع | نوع الوحدة | الحالة | درجة الاهتمام | ملاحظات"},
+    "import.template_cols": {"en": "Template columns: Name | Phone | Budget | Location | Unit Type | Status | Temperature | Notes | Email", "ar": "أعمدة القالب: الاسم | الهاتف | الميزانية | الموقع | نوع الوحدة | الحالة | درجة الاهتمام | ملاحظات | البريد الإلكتروني"},
+    "import.email_col": {"en": "Email (optional column): any valid email address, e.g. name@example.com. The Gmail-only rule for team accounts does not apply to client emails.", "ar": "البريد الإلكتروني (عمود اختياري): أي عنوان بريد إلكتروني صحيح، مثال name@example.com. لا تنطبق قاعدة Gmail الخاصة بحسابات الفريق على بريد العملاء."},
     "import.upload_review": {"en": "Upload & review draft", "ar": "رفع ومراجعة المسودة"},
     "import.rows_in_draft": {"en": "rows in draft", "ar": "صف في المسودة"},
     "import.possible_dups": {"en": "possible duplicates", "ar": "مكرر محتمل"},
@@ -771,7 +794,7 @@ STRINGS = {
     "projform.desc_ph": {"en": "Overview, key details, nearby landmarks...", "ar": "نظرة عامة وتفاصيل رئيسية ومعالم قريبة..."},
     # --- update intelligence ---
     "intel.eyebrow": {"en": "ADMIN · UPDATE INTELLIGENCE", "ar": "المسؤول · تحديثات الذكاء"},
-    "intel.title": {"en": "WhatsApp → Update Intelligence", "ar": "واتساب ← تحديثات الذكاء"},
+    "intel.title": {"en": "WhatsApp Update Intelligence", "ar": "واتساب تحديثات الذكاء"},
     "intel.sub": {"en": "Paste the latest project messages. The CRM organizes likely changes without touching live inventory.", "ar": "الصق أحدث رسائل المشاريع. ينظم نظام CRM التغييرات المحتملة دون المساس بالمخزون المباشر."},
     "intel.review_first": {"en": "REVIEW-FIRST", "ar": "مراجعة أولًا"},
     "intel.back_admin": {"en": "Back to Control Center", "ar": "الرجوع إلى مركز التحكم"},
@@ -779,7 +802,7 @@ STRINGS = {
     "intel.paste_updates": {"en": "Paste WhatsApp updates", "ar": "الصق تحديثات واتساب"},
     "intel.paste_hint": {"en": "Keep the original wording. You can paste a full batch from one or multiple project groups.", "ar": "احتفظ بالصياغة الأصلية. يمكنك لصق دفعة كاملة من مجموعة مشروع واحدة أو أكثر."},
     "intel.no_change": {"en": "No inventory is changed by Analyze.", "ar": "لا يغيّر التحليل أي مخزون."},
-    "intel.analyze": {"en": "Analyze Updates →", "ar": "تحليل التحديثات ←"},
+    "intel.analyze": {"en": "Analyze Updates", "ar": "تحليل التحديثات"},
     "intel.control_model": {"en": "CONTROL MODEL", "ar": "نموذج التحكم"},
     "intel.human_loop": {"en": "Human in the loop.", "ar": "الإنسان في الحلقة."},
     "intel.step_paste": {"en": "Paste WhatsApp messages", "ar": "لصق رسائل واتساب"},
@@ -823,6 +846,115 @@ STRINGS = {
     "version.info_notes": {"en": "Informational Notes", "ar": "ملاحظات معلوماتية"},
     "version.warnings_title": {"en": "Warnings", "ar": "تحذيرات"},
     "version.serious_title": {"en": "Serious Errors", "ar": "أخطاء جسيمة"},
+    # --- flash messages (Batch 3 / Q3): every flash() goes through t() ---
+    # Arabic first: the Arabic string is the primary wording, English is the
+    # translation. Dynamic values stay as {placeholders} for .format().
+    "flash.login_locked": {"en": "Too many failed attempts. Try again in 15 minutes.", "ar": "محاولات فاشلة كثيرة جدًا. حاول مرة أخرى بعد 15 دقيقة."},
+    "flash.login_invalid": {"en": "Invalid email or password.", "ar": "البريد الإلكتروني أو كلمة المرور غير صحيحة."},
+    "flash.pwd_current_wrong": {"en": "Current password is incorrect.", "ar": "كلمة المرور الحالية غير صحيحة."},
+    "flash.pwd_mismatch": {"en": "The new passwords do not match.", "ar": "كلمتا المرور الجديدتان غير متطابقتين."},
+    "flash.pwd_updated": {"en": "Your password has been updated.", "ar": "تم تحديث كلمة المرور."},
+    "flash.reset_locked": {"en": "Too many reset requests. Try again in 15 minutes.", "ar": "طلبات استعادة كثيرة جدًا. حاول مرة أخرى بعد 15 دقيقة."},
+    "flash.reset_sent": {"en": "If an account exists with this email, a reset link has been sent.", "ar": "إن كان هناك حساب بهذا الإيميل، أُرسل رابط الاستعادة"},
+    "flash.reset_done": {"en": "Your password has been reset. Sign in with your new password.", "ar": "تمت إعادة تعيين كلمة المرور. سجّل الدخول بكلمة المرور الجديدة."},
+    "flash.reset_mail_failed": {"en": "We couldn't send the reset link. Check the mail settings or contact the admin.", "ar": "تعذّر إرسال رابط الاستعادة. تحقق من إعدادات البريد أو تواصل مع المسؤول."},
+    "flash.pwd_too_short": {"en": "Choose a password with at least 10 characters.", "ar": "اختر كلمة مرور لا تقل عن 10 أحرف."},
+    "flash.pwd_same_as_current": {"en": "Choose a different password from the current/default one.", "ar": "اختر كلمة مرور مختلفة عن الحالية أو الافتراضية."},
+    "flash.account_inactive": {"en": "Your account is inactive. Contact the administrator.", "ar": "حسابك غير مفعّل. تواصل مع المسؤول."},
+    "flash.must_change_password": {"en": "Please choose a new password before continuing.", "ar": "يرجى اختيار كلمة مرور جديدة قبل المتابعة."},
+    "flash.upload_too_large": {"en": "The workbook is larger than the 32 MB upload limit.", "ar": "حجم المصنف أكبر من الحد الأقصى للرفع (32 ميجابايت)."},
+    "flash.choose_client": {"en": "Choose a client first.", "ar": "اختر عميلًا أولًا."},
+    "flash.unit_offered": {"en": "Unit added to the client's opportunities.", "ar": "تمت إضافة الوحدة إلى فرص العميل."},
+    "flash.invalid_value_field": {"en": "Invalid value for {field}.", "ar": "قيمة غير صالحة للحقل {field}."},
+    "flash.min_gt_max": {"en": "The minimum {label} cannot be greater than the maximum.", "ar": "لا يمكن أن يكون الحد الأدنى لـ {label} أكبر من الحد الأقصى."},
+    "flash.saved_overrides": {"en": "Saved {count} manual override(s).", "ar": "تم حفظ {count} تجاوز يدوي."},
+    "flash.no_changes": {"en": "No changes to save.", "ar": "لا توجد تغييرات للحفظ."},
+    "flash.reset_override": {"en": "Reset {field} to the Excel value.", "ar": "تمت إعادة {field} إلى قيمة إكسل."},
+    "flash.additional_field_format": {"en": "Additional field line {line_no} must use Field name: value.", "ar": "يجب أن يكون سطر الحقل الإضافي {line_no} بالصيغة اسم الحقل: القيمة."},
+    "flash.additional_field_no_name": {"en": "Additional field line {line_no} needs a field name.", "ar": "يحتاج سطر الحقل الإضافي {line_no} إلى اسم حقل."},
+    "flash.additional_field_standard": {"en": "\"{field}\" is already a standard field. Add it in its regular input instead.", "ar": "«{field}» حقل قياسي موجود بالفعل. أضفه في الحقل المخصص له."},
+    "flash.saved_search_updated": {"en": "Saved search updated.", "ar": "تم تحديث البحث المحفوظ."},
+    "flash.saved_search_created": {"en": "Saved search created. New matching units will notify the broker on publish.", "ar": "تم إنشاء البحث المحفوظ. سيتم إشعار الوسيط بالوحدات المطابقة الجديدة عند النشر."},
+    "flash.commission_range": {"en": "Enter a commission rate between 0 and 100.", "ar": "أدخل نسبة عمولة بين 0 و100."},
+    "flash.commission_set": {"en": "Commission rate for {email} set to {rate:g}%.", "ar": "تم تعيين نسبة عمولة {email} إلى {rate:g}%."},
+    "flash.choose_file": {"en": "Choose a file to upload.", "ar": "اختر ملفًا للرفع."},
+    "flash.file_uploaded": {"en": "File uploaded.", "ar": "تم رفع الملف."},
+    "flash.attachment_deleted": {"en": "Attachment deleted.", "ar": "تم حذف المرفق."},
+    "flash.client_name_phone_required": {"en": "Client name and mobile number are required.", "ar": "اسم العميل ورقم الهاتف مطلوبان."},
+    "flash.valid_email": {"en": "Enter a valid email address.", "ar": "أدخل عنوان بريد إلكتروني صحيحًا."},
+    "flash.ai_draft_saved": {"en": "Draft saved as a client activity. It was not sent anywhere.", "ar": "تم حفظ المسودة كنشاط للعميل. لم تُرسل إلى أي مكان."},
+    "flash.phone_required": {"en": "Phone number is required.", "ar": "رقم الهاتف مطلوب."},
+    "flash.phone_chars": {"en": "Phone number can only contain digits, spaces, - ( ) and a leading +.", "ar": "يمكن أن يحتوي رقم الهاتف على الأرقام والمسافات و - ( ) وعلامة + في البداية فقط."},
+    "flash.phone_plus": {"en": "The + sign is only allowed at the start of the number.", "ar": "علامة + مسموحة في بداية الرقم فقط."},
+    "flash.phone_egyptian_format": {"en": "Egyptian numbers should look like 01xxxxxxxxx. For another country, start with + and the country code.", "ar": "يجب أن تكون الأرقام المصرية بالصيغة 01xxxxxxxxx. ولدولة أخرى، ابدأ بـ + ورمز الدولة."},
+    "flash.phone_country_unclear": {"en": "Country is unclear. Start with 0 for an Egyptian number (01xxxxxxxxx), or with + and the country code.", "ar": "الدولة غير واضحة. ابدأ بـ 0 للرقم المصري (01xxxxxxxxx)، أو بـ + ورمز الدولة."},
+    "flash.phone_length": {"en": "Phone number length is not valid. Check the country code and digits.", "ar": "طول رقم الهاتف غير صحيح. تحقق من رمز الدولة والأرقام."},
+    "flash.phone_egyptian_length": {"en": "Egyptian phone number length is not valid.", "ar": "طول رقم الهاتف المصري غير صحيح."},
+    "flash.datetime_invalid": {"en": "Invalid date/time format.", "ar": "صيغة التاريخ أو الوقت غير صحيحة."},
+    "flash.datetime_ambiguous": {"en": "The selected date/time is ambiguous or invalid in Cairo time (daylight-saving transition). Please choose a different time.", "ar": "التاريخ أو الوقت المحدد غامض أو غير صالح بتوقيت القاهرة (فترة تغيير التوقيت الصيفي). اختر وقتًا آخر."},
+    "flash.attach_type": {"en": "Only images (PNG, JPG, GIF, WebP) and PDF files are allowed.", "ar": "المسموح به فقط الصور (PNG وJPG وGIF وWebP) وملفات PDF."},
+    "flash.attach_too_large": {"en": "File is larger than the 8 MB limit.", "ar": "حجم الملف أكبر من الحد الأقصى (8 ميجابايت)."},
+    "flash.attach_empty": {"en": "The uploaded file is empty.", "ar": "الملف المرفوع فارغ."},
+    "flash.paste_whatsapp": {"en": "Paste the WhatsApp messages first.", "ar": "الصق رسائل واتساب أولًا."},
+    "flash.paste_summary": {"en": "Paste the project summary first.", "ar": "الصق ملخص المشروع أولًا."},
+    "flash.ai_create_required": {"en": "Project name, developer and controlled area are required before creation.", "ar": "اسم المشروع والمطور والمنطقة مطلوبة قبل الإنشاء."},
+    "flash.invalid_unit_count": {"en": "Invalid unit count.", "ar": "عدد الوحدات غير صحيح."},
+    "flash.project_not_created": {"en": "The project was not created. Check the details and try again.", "ar": "لم يتم إنشاء المشروع. تحقق من البيانات وحاول مرة أخرى."},
+    "flash.project_created_review": {"en": "Project created after review with {count} unit(s).", "ar": "تم إنشاء المشروع بعد المراجعة مع {count} وحدة."},
+    "flash.project_fields_required": {"en": "Project name, developer and location are required.", "ar": "اسم المشروع والمطور والموقع مطلوبة."},
+    "flash.coords_invalid": {"en": "Latitude must be between -90 and 90 and longitude between -180 and 180.", "ar": "يجب أن يكون خط العرض بين -90 و90 وخط الطول بين -180 و180."},
+    "flash.project_updated": {"en": "Project details updated.", "ar": "تم تحديث بيانات المشروع."},
+    "flash.unit_added_inventory": {"en": "Unit added to the project inventory.", "ar": "تمت إضافة الوحدة إلى مخزون المشروع."},
+    "flash.unit_linked": {"en": "This unit is linked to a client opportunity. Update the opportunity first; the unit was not deleted.", "ar": "هذه الوحدة مرتبطة بفرصة عميل. حدّث الفرصة أولًا؛ لم يتم حذف الوحدة."},
+    "flash.manual_unit_deleted": {"en": "Manual unit deleted.", "ar": "تم حذف الوحدة اليدوية."},
+    "flash.project_restored": {"en": "Project restored to live inventory.", "ar": "تمت استعادة المشروع إلى المخزون المباشر."},
+    "flash.project_archived": {"en": "Project archived. Brokers will no longer see its units.", "ar": "تم أرشفة المشروع. لن يرى الوسطاء وحداته بعد الآن."},
+    "flash.upload_xlsx": {"en": "Please upload an .xlsx or .xlsm workbook.", "ar": "يرجى رفع مصنف .xlsx أو .xlsm."},
+    "flash.draft_serious": {"en": "Draft imported with {serious} serious error(s). Fix the source workbook and upload again.", "ar": "تم استيراد المسودة مع {serious} خطأ جسيم. صحّح المصنف الأصلي وارفعه مرة أخرى."},
+    "flash.draft_imported": {"en": "Draft imported: {rows} rows, {warnings} warning(s).", "ar": "تم استيراد المسودة: {rows} صفًا، {warnings} تحذير."},
+    "flash.import_failed": {"en": "Excel import failed. Check the upload diagnostics in Data Management and upload the file again.", "ar": "فشل استيراد إكسل. تحقق من تشخيصات الرفع في إدارة البيانات وارفع الملف مرة أخرى."},
+    "flash.no_diagnostics": {"en": "No upload diagnostics have been recorded yet.", "ar": "لم يتم تسجيل أي تشخيصات رفع بعد."},
+    "flash.only_draft_publish": {"en": "Only a draft can be published.", "ar": "يمكن نشر المسودة فقط."},
+    "flash.draft_serious_publish": {"en": "This draft has serious errors and cannot be published.", "ar": "هذه المسودة بها أخطاء جسيمة ولا يمكن نشرها."},
+    "flash.publish_failed": {"en": "Publish failed. Check the version details and try again.", "ar": "فشل النشر. تحقق من تفاصيل النسخة وحاول مرة أخرى."},
+    "flash.draft_published": {"en": "Draft published successfully.", "ar": "تم نشر المسودة بنجاح."},
+    "flash.version_already_live": {"en": "This version is already live.", "ar": "هذه النسخة مباشرة بالفعل."},
+    "flash.only_archived_restore": {"en": "Only an archived version can be restored.", "ar": "يمكن استعادة النسخة المؤرشفة فقط."},
+    "flash.restore_metadata_unreadable": {"en": "This version's validation metadata is unreadable; restore is blocked for safety.", "ar": "بيانات التحقق لهذه النسخة غير قابلة للقراءة؛ تم حظر الاستعادة حفاظًا على السلامة."},
+    "flash.restore_serious": {"en": "This version has serious errors and cannot be restored.", "ar": "هذه النسخة بها أخطاء جسيمة ولا يمكن استعادتها."},
+    "flash.restore_failed": {"en": "Restore failed. Check the version details and try again.", "ar": "فشلت الاستعادة. تحقق من تفاصيل النسخة وحاول مرة أخرى."},
+    "flash.restored_manual_only": {"en": "Archived version restored as live. Live inventory now contains manual listings only.", "ar": "تمت استعادة النسخة المؤرشفة كمباشرة. المخزون المباشر يحتوي الآن على الوحدات اليدوية فقط."},
+    "flash.restored_live": {"en": "Archived version restored as live.", "ar": "تمت استعادة النسخة المؤرشفة كمباشرة."},
+    "flash.email_password_required": {"en": "Email and password are required.", "ar": "البريد الإلكتروني وكلمة المرور مطلوبان."},
+    "flash.choose_role": {"en": "Choose a role of admin or broker.", "ar": "اختر دورًا: مسؤول أو وسيط."},
+    "flash.team_domain": {"en": "Team accounts must use an allowed email domain: {domains}.", "ar": "يجب أن تستخدم حسابات الفريق نطاق بريد إلكتروني مسموحًا: {domains}."},
+    "flash.broker_pwd_length": {"en": "Broker passwords must contain at least 10 characters.", "ar": "يجب أن تحتوي كلمات مرور الوسطاء على 10 أحرف على الأقل."},
+    "flash.admin_created": {"en": "Admin account created.", "ar": "تم إنشاء حساب المسؤول."},
+    "flash.broker_created": {"en": "Broker account created.", "ar": "تم إنشاء حساب الوسيط."},
+    "flash.email_exists": {"en": "That email already exists.", "ar": "هذا البريد الإلكتروني موجود بالفعل."},
+    "flash.invalid_user_selected": {"en": "Invalid user account selected.", "ar": "حساب المستخدم المحدد غير صحيح."},
+    "flash.user_not_found": {"en": "User account not found.", "ar": "حساب المستخدم غير موجود."},
+    "flash.email_already_current": {"en": "This is already the account's email.", "ar": "هذا هو البريد الإلكتروني الحالي للحساب."},
+    "flash.email_updated": {"en": "Email updated.", "ar": "تم تحديث البريد الإلكتروني."},
+    "flash.email_mismatch": {"en": "The two email addresses do not match.", "ar": "عنوانا البريد الإلكتروني غير متطابقين."},
+    "flash.invalid_broker_selected": {"en": "Invalid broker account selected.", "ar": "حساب الوسيط المحدد غير صحيح."},
+    "flash.cannot_deactivate_last_admin": {"en": "Cannot deactivate the last active admin.", "ar": "لا يمكن تعطيل آخر مسؤول نشط."},
+    "flash.cannot_deactivate_self": {"en": "You cannot deactivate your own account.", "ar": "لا يمكنك تعطيل حسابك."},
+    "flash.user_status_updated": {"en": "User status updated.", "ar": "تم تحديث حالة المستخدم."},
+    "flash.cannot_reset_last_admin": {"en": "Cannot reset the password of the last active admin.", "ar": "لا يمكن إعادة تعيين كلمة مرور آخر مسؤول نشط."},
+    "flash.password_updated": {"en": "Password updated.", "ar": "تم تحديث كلمة المرور."},
+    "flash.broker_not_found": {"en": "Broker account not found.", "ar": "حساب الوسيط غير موجود."},
+    "flash.choose_excel_first": {"en": "Choose an Excel file first.", "ar": "اختر ملف إكسل أولًا."},
+    "flash.only_xlsx_accepted": {"en": "Only .xlsx / .xlsm files are accepted.", "ar": "المقبول فقط ملفات .xlsx / .xlsm."},
+    "flash.workbook_unreadable": {"en": "Could not read the workbook. Check the file and upload it again.", "ar": "تعذّرت قراءة المصنف. تحقق من الملف وارفعه مرة أخرى."},
+    "flash.no_import_draft": {"en": "No import draft found. Upload the file again.", "ar": "لا توجد مسودة استيراد. ارفع الملف مرة أخرى."},
+    "flash.draft_file_gone": {"en": "The draft file is gone. Upload it again.", "ar": "ملف المسودة غير موجود. ارفعه مرة أخرى."},
+    "flash.clients_imported": {"en": "Imported {count} client(s). Duplicates you left unticked were not imported.", "ar": "تم استيراد {count} عميل. المكررون الذين لم تحددهم لم يتم استيرادهم."},
+    "flash.clients_merged": {"en": "Merged {src} into {tgt}. Opportunities and activities moved.", "ar": "تم دمج {src} في {tgt}. تم نقل الفرص والأنشطة."},
+    "flash.manual_unit_type_required": {"en": "Unit type is required.", "ar": "نوع الوحدة مطلوب."},
+    "flash.manual_price_invalid": {"en": "Enter a numeric total price/range (for example 5M or 4M-6M), or leave it blank.", "ar": "أدخل سعرًا إجماليًا رقميًا أو نطاقًا (مثال: 5M أو 4M-6M)، أو اتركه فارغًا."},
+    "flash.manual_space_invalid": {"en": "Enter a valid size or range (for example 150 or 120-160).", "ar": "أدخل مساحة صحيحة أو نطاقًا (مثال: 150 أو 120-160)."},
+    "flash.manual_m2_invalid": {"en": "Enter a valid price/m² or leave it blank.", "ar": "أدخل سعر متر صحيحًا أو اتركه فارغًا."},
 }
 
 SUPPORTED = ("en", "ar")
@@ -848,3 +980,77 @@ def t(key, lang="en"):
     if not entry:
         return key
     return entry.get(lang) or entry.get("en") or key
+
+
+def current_lang():
+    """Language for the current request: session choice, else Accept-Language.
+
+    Mirrors the context processor in portal/__init__.py. Falls back to "en"
+    outside a request context. The Flask import is lazy so this module stays
+    importable (and unit-testable) without Flask.
+    """
+    try:
+        from flask import request, session
+        return lang_for(session.get("lang"), request.headers.get("Accept-Language", ""))
+    except RuntimeError:
+        return "en"
+
+
+# English strings returned/raised by helpers (validate_new_password,
+# normalize_phone, cairo_local_to_utc_naive, _save_attachment_file,
+# create_manual_unit) and flashed verbatim by the blueprints. The helpers
+# keep returning the exact English text (existing tests assert on it); the
+# flash layer translates it here so every flash still goes through t().
+ERROR_TEXT = {
+    # validate_new_password (portal/auth.py)
+    "Choose a password with at least 10 characters.": "flash.pwd_too_short",
+    "Choose a different password from the current/default one.": "flash.pwd_same_as_current",
+    # normalize_phone (portal/utils.py)
+    "Phone number is required.": "flash.phone_required",
+    "Phone number can only contain digits, spaces, - ( ) and a leading +.": "flash.phone_chars",
+    "The + sign is only allowed at the start of the number.": "flash.phone_plus",
+    "Egyptian numbers should look like 01xxxxxxxxx. For another country, start with + and the country code.": "flash.phone_egyptian_format",
+    "Country is unclear. Start with 0 for an Egyptian number (01xxxxxxxxx), or with + and the country code.": "flash.phone_country_unclear",
+    "Phone number length is not valid. Check the country code and digits.": "flash.phone_length",
+    "Egyptian phone number length is not valid.": "flash.phone_egyptian_length",
+    # cairo_local_to_utc_naive (portal/core.py)
+    "Invalid date/time format.": "flash.datetime_invalid",
+    "The selected date/time is ambiguous or invalid in Cairo time (daylight-saving transition). Please choose a different time.": "flash.datetime_ambiguous",
+    # _save_attachment_file (portal/inventory.py)
+    "Only images (PNG, JPG, GIF, WebP) and PDF files are allowed.": "flash.attach_type",
+    "File is larger than the 8 MB limit.": "flash.attach_too_large",
+    "The uploaded file is empty.": "flash.attach_empty",
+    # create_manual_unit (portal/blueprints/admin.py)
+    "Unit type is required.": "flash.manual_unit_type_required",
+    "Enter a numeric total price/range (for example 5M or 4M-6M), or leave it blank.": "flash.manual_price_invalid",
+    "Enter a valid size or range (for example 150 or 120-160).": "flash.manual_space_invalid",
+    "Enter a valid price/m² or leave it blank.": "flash.manual_m2_invalid",
+}
+
+# parse_additional_fields (portal/utils.py) raises messages with dynamic
+# line numbers / field names; matched by pattern, values become .format()
+# arguments of the translated string.
+_ERROR_PATTERNS = [
+    (re.compile(r"^Additional field line (\d+) must use Field name: value\.$"),
+     "flash.additional_field_format", ("line_no",)),
+    (re.compile(r"^Additional field line (\d+) needs a field name\.$"),
+     "flash.additional_field_no_name", ("line_no",)),
+    (re.compile(r"^\"(.*)\" is already a standard field\. Add it in its regular input instead\.$"),
+     "flash.additional_field_standard", ("field",)),
+]
+
+
+def terr(text, lang="en"):
+    """Translate a helper error string to the request language.
+
+    Falls back to the original text for strings with no translation, so an
+    unexpected helper message is still shown rather than swallowed.
+    """
+    key = ERROR_TEXT.get(text or "")
+    if key:
+        return t(key, lang)
+    for pattern, key, names in _ERROR_PATTERNS:
+        match = pattern.match(text or "")
+        if match:
+            return t(key, lang).format(**dict(zip(names, match.groups())))
+    return text

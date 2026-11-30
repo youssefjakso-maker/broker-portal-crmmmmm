@@ -1,9 +1,9 @@
 {% extends "base.html" %}
 {% block content %}
 <a class="back" href="{{ url_for('admin') }}">{{ t('common.back_admin') }}</a>
-<div class="page-head"><div><div class="eyebrow">{{ t('ai_import.eyebrow') }}</div><h1>{{ t('ai_import.title') }}</h1><p class="muted">{{ t('ai_import.sub') }}</p></div><div class="page-actions"><span class="status-pill">{{ t('ai_import.review_before') }}</span></div></div>
+<div class="page-head"><div><h1>{{ t('ai_import.title') }}</h1><p class="muted">{{ t('ai_import.sub') }}</p></div><div class="page-actions"><span class="status-pill">{{ t('ai_import.review_before') }}</span></div></div>
 <section class="card ai-import-source">
-  <div class="section-heading"><div><div class="eyebrow">{{ t('ai_import.step1') }}</div><h2>{{ t('ai_import.paste_info') }}</h2><p class="muted">{{ t('ai_import.paste_hint') }}</p></div></div>
+  <div class="section-heading"><div><h2>{{ t('ai_import.paste_info') }}</h2><p class="muted">{{ t('ai_import.paste_hint') }}</p></div></div>
   <form class="client-form" method="post" action="{{ url_for('admin_ai_project_import') }}">
     <textarea class="ai-source-textarea" name="source_text" required placeholder="{{ t('ai_import.source_ph') }}">{{ source_text }}</textarea>
     <div class="update-form-footer"><span class="muted">{{ t('ai_import.analyze_note') }}</span><button class="btn primary" type="submit">{{ t('ai_import.analyze') }}</button></div>
@@ -14,7 +14,7 @@
   <input type="hidden" name="unit_count" value="{{ draft.units|length }}">
   <input type="hidden" name="source_text" value="{{ draft.source_text }}">
   <section class="card ai-review-card">
-    <div class="section-heading"><div><div class="eyebrow">{{ t('ai_import.step2') }}</div><h2>{{ t('ai_import.review_details') }}</h2><p class="muted">{{ t('ai_import.review_hint') }}</p></div><span class="status-pill">{{ t('ai_import.draft_not_saved') }}</span></div>
+    <div class="section-heading"><div><h2>{{ t('ai_import.review_details') }}</h2><p class="muted">{{ t('ai_import.review_hint') }}</p></div><span class="status-pill">{{ t('ai_import.draft_not_saved') }}</span></div>
     <div class="ai-fields-grid">
       {% for key,label,required in [('project', t('ai_import.f_project_name'), true),('developer', t('ai_import.f_developer'), true),('location', t('ai_import.f_location'), true),('project_location', t('ai_import.f_project_location'), false),('company_location', t('ai_import.f_company_location'), false),('delivery', t('ai_import.f_delivery'), false),('finishing', t('ai_import.f_finishing'), false),('maintenance', t('ai_import.f_maintenance'), false),('payment_plan', t('ai_import.f_payment_plan'), false),('bedrooms', t('ai_import.f_bedrooms'), false)] %}
       <label>{{ label }}{% if required %} *{% endif %}<input name="{{ key }}" value="{{ draft[key] }}" {% if required %}required{% endif %} placeholder="{{ t('ai_import.not_detected') }}"></label>
@@ -23,7 +23,7 @@
     <label>{{ t('ai_import.description') }}<textarea name="description" rows="3">{{ draft.description }}</textarea></label>
   </section>
   <section class="card ai-review-card">
-    <div class="section-heading"><div><div class="eyebrow">{{ t('ai_import.step3') }}</div><h2>{{ draft.units|length }} {{ t('ai_import.units_detected') }}</h2><p class="muted">{{ t('ai_import.units_hint') }}</p></div></div>
+    <div class="section-heading"><div><h2>{{ draft.units|length }} {{ t('ai_import.units_detected') }}</h2><p class="muted">{{ t('ai_import.units_hint') }}</p></div></div>
     {% if draft.units %}
       {% for u in draft.units %}
       <article class="card">

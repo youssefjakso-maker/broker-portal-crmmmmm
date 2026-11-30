@@ -9,6 +9,7 @@ from flask import (
 from ..auth import login_required, log_audit
 from ..core import _feature_enabled
 from ..db import db
+from ..i18n import current_lang, t, terr
 from ..inventory import (
     _attachments_for_listing,
     _attachments_for_project,
@@ -178,7 +179,7 @@ def listing_detail(listing_id):
 def offer_listing_to_client(listing_id):
     client_id = request.form.get("client_id", type=int)
     if not client_id:
-        flash("Choose a client first.", "error")
+        flash(t("flash.choose_client", current_lang()), "error")
         return redirect(url_for("listing_detail", listing_id=listing_id))
     conn = db()
     listing = conn.execute("""SELECT l.* FROM listings l LEFT JOIN versions v ON v.id=l.version_id
@@ -201,7 +202,7 @@ def offer_listing_to_client(listing_id):
     log_audit(conn, "Added inventory unit to client", "opportunity", cur.lastrowid, f"Client {client_id}; Listing {listing_id}")
     conn.commit()
     conn.close()
-    flash("Unit added to the client's opportunities.", "success")
+    flash(t("flash.unit_offered", current_lang()), "success")
     return redirect(url_for("client_detail", client_id=client_id))
 
 
@@ -236,7 +237,7 @@ def edit_listing(listing_id):
                         if new_value < 0:
                             raise ValueError
                     except ValueError:
-                        flash(f"Invalid value for {field.replace('_',' ')}.", "error")
+                        flash(t("flash.invalid_value_field", current_lang()).format(field=field.replace('_',' ')), "error")
                         conn.close()
                         return redirect(url_for("edit_listing", listing_id=listing_id))
             else:
@@ -251,14 +252,14 @@ def edit_listing(listing_id):
             low_value = new_manual.get(minimum, r[minimum])
             high_value = new_manual.get(maximum, r[maximum])
             if low_value is not None and high_value is not None and low_value > high_value:
-                flash(f"The minimum {label} cannot be greater than the maximum.", "error")
+                flash(t("flash.min_gt_max", current_lang()).format(label=label), "error")
                 conn.close()
                 return redirect(url_for("edit_listing", listing_id=listing_id))
         if "additional_fields" in f:
             try:
                 new_additional = parse_additional_fields(f.get("additional_fields", ""))
             except ValueError as exc:
-                flash(str(exc), "error")
+                flash(terr(str(exc), current_lang()), "error")
                 conn.close()
                 return redirect(url_for("edit_listing", listing_id=listing_id))
             old_additional = row_to_listing(r).get("additional_fields", {})
@@ -272,9 +273,9 @@ def edit_listing(listing_id):
             conn.execute("UPDATE listings SET manual_json=?, manual_updated_at=?, updated_by=? WHERE id=?", (json.dumps(new_manual, ensure_ascii=False), now, session["user_id"], listing_id))
             log_audit(conn, "Updated listing values", "listing", listing_id, json.dumps(changes, ensure_ascii=False, default=str))
             conn.commit()
-            flash(f"Saved {len(changes)} manual override(s).", "success")
+            flash(t("flash.saved_overrides", current_lang()).format(count=len(changes)), "success")
         else:
-            flash("No changes to save.", "success")
+            flash(t("flash.no_changes", current_lang()), "success")
         manual_project_id = r["manual_project_id"] if r["source_type"] == "manual" else None
         conn.close()
         if manual_project_id:
@@ -319,7 +320,7 @@ def reset_listing_override(listing_id):
         conn.execute("UPDATE listings SET manual_json=?, manual_updated_at=?, updated_by=? WHERE id=?", (json.dumps(manual, ensure_ascii=False), utc_now_naive().isoformat(), session["user_id"], listing_id))
         log_audit(conn, "Reset listing override", "listing", listing_id, field)
         conn.commit()
-        flash(f"Reset {field.replace('_',' ')} to the Excel value.", "success")
+        flash(t("flash.reset_override", current_lang()).format(field=field.replace('_',' ')), "success")
     manual_project_id = r["manual_project_id"] if r["source_type"] == "manual" else None
     conn.close()
     if manual_project_id:

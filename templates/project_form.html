@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block content %}
 <a class="back" href="{{ url_for('admin') }}">{{ t('common.back_admin') }}</a>
-<div class="page-head"><div><div class="eyebrow">{{ t('projform.eyebrow') }}</div><h1>{{ t('projform.title') }}</h1><p class="muted">{{ t('projform.sub') }}</p></div><a class="btn" href="{{ url_for('admin_ai_project_import') }}">{{ t('projform.ai_builder') }}</a></div>
+<div class="page-head"><div><h1>{{ t('projform.title') }}</h1><p class="muted">{{ t('projform.sub') }}</p></div><a class="btn" href="{{ url_for('admin_ai_project_import') }}">{{ t('projform.ai_builder') }}</a></div>
 <form method="post" class="card admin-edit-form project-form">
   <h2>{{ t('projform.info') }}</h2>
   <div class="form-two"><label>{{ t('projform.project_name') }}<input name="project" required placeholder="{{ t('projform.name_ph') }}"></label><label>{{ t('projform.developer') }}<input name="developer" required placeholder="{{ t('projform.dev_ph') }}"></label></div>

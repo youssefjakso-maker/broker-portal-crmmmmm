@@ -1,16 +1,19 @@
 {% extends "base.html" %}
 {% block content %}
 <a class="back" href="{{ url_for('clients') }}">{{ t('common.back_clients') }}</a>
-<div class="page-head"><div><div class="eyebrow">{{ t('kanban.pipeline') }}</div><h1>{{ t('kanban.heading') }}</h1><p class="muted">{{ t('kanban.sub') }}</p></div></div>
+<div class="page-head"><div><h1>{{ t('kanban.heading') }}</h1><p class="muted">{{ t('kanban.sub') }}</p></div></div>
+{# Batch 7 (Q22): inline error region replaces the old browser pop-up on a
+   failed drag-and-drop move — same .flash treatment and message, shown by JS. #}
+<div id="kanbanMoveError" class="flash error" role="alert" data-message="{{ t('kanban.move_failed') }}" hidden></div>
 <div class="kanban-board">
 {% for col in columns %}
 <section class="card kanban-column" data-status="{{ col }}">
-<div class="section-heading"><div><div class="eyebrow">{{ t('kanban.stage') }}</div><h2>{{ col }}</h2></div><span class="status-pill">{{ grouped[col]|length }}</span></div>
+<div class="section-heading"><div><h2>{{ col }}</h2></div><span class="status-pill">{{ grouped[col]|length }}</span></div>
 <div class="kanban-cards">
 {% for o in grouped[col] %}
 <article class="kanban-card" draggable="true" data-id="{{ o.id }}">
 <strong>{{ o.project or t('common.property') }}</strong>
-<div class="muted small-text">{{ o.client_name }} · {{ o.offered_price or t('common.price_not_set') }}</div>
+<div class="muted small-text">{{ o.client_name }}<br>{% if o.offered_price %}<span class="ltr-num">{{ o.offered_price }}</span>{% else %}{{ t('common.price_not_set') }}{% endif %}</div>
 {% if o.commission_value %}<div class="muted small-text ltr-num">{{ t('common.commission') }}: {{ o.commission_value|money }} ({{ o.commission_rate }}%)</div>{% endif %}
 {% if o.notes %}<small>{{ o.notes }}</small>{% endif %}
 <form class="kanban-move" method="post" action="/opportunities/{{ o.id }}/status">
@@ -21,14 +24,14 @@
 <button type="submit" class="btn mini">Move</button>
 </form>
 </article>
-{% else %}<div class="empty-state">{{ t('kanban.no_opps') }}</div>{% endfor %}
+{% else %}<div class="empty-state">{{ t('kanban.no_opps') }} — <a href="{{ url_for('clients') }}">{{ t('kanban.add_from_client') }}</a></div>{% endfor %}
 </div>
 </section>
 {% endfor %}
 </div>
 <script>
 document.querySelectorAll('.kanban-card').forEach(function(card){
-  card.addEventListener('dragstart', function(e){ e.dataTransfer.setData('text/plain', card.dataset.id); });
+  card.addEventListener('dragstart', function(e){ if (e.target.closest('.kanban-move')) { e.preventDefault(); return; } e.dataTransfer.setData('text/plain', card.dataset.id); });
 });
 document.querySelectorAll('.kanban-column').forEach(function(col){
   col.addEventListener('dragover', function(e){ e.preventDefault(); });
@@ -37,7 +40,7 @@ document.querySelectorAll('.kanban-column').forEach(function(col){
     var id = e.dataTransfer.getData('text/plain');
     var card = document.querySelector('.kanban-card[data-id="'+id+'"]');
     var r = await fetch('/opportunities/'+id+'/status', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({status: col.dataset.status})});
-    if (r.ok) { location.reload(); } else { alert('{{ t('kanban.move_failed') }}'); }
+    if (r.ok) { location.reload(); } else { var err=document.getElementById('kanbanMoveError'); if(err){err.textContent=err.dataset.message;err.hidden=false;} }
   });
 });
 </script>

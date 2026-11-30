@@ -17,6 +17,7 @@ from werkzeug.security import generate_password_hash
 from ..auth import login_required, log_audit
 from ..core import DATA, FEATURES, UPLOADS, _feature_enabled, reminder_token, upload_log
 from ..db import db
+from ..i18n import current_lang, t, terr
 from ..mail import send_mail
 from ..reminders import run_reminder_job
 from ..intelligence import (
@@ -54,7 +55,7 @@ def update_intelligence():
     if request.method=='POST':
         source_text=clean(request.form.get('source_text'))
         if not source_text:
-            conn.close(); flash('Paste the WhatsApp messages first.','error')
+            conn.close(); flash(t("flash.paste_whatsapp", current_lang()), "error")
             return redirect(url_for('update_intelligence'))
         summary=analyze_update_text(source_text, inventory)
         now=utc_now_naive().isoformat()
@@ -127,7 +128,7 @@ def admin_ai_project_import():
     if request.method == "POST":
         source_text = clean(request.form.get("source_text"))
         if not source_text:
-            flash("Paste the project summary first.", "error")
+            flash(t("flash.paste_summary", current_lang()), "error")
             return render_template("ai_project_import.html", draft=None, source_text="")
         draft = parse_project_summary(source_text)
         return render_template("ai_project_import.html", draft=draft, source_text=source_text)
@@ -140,13 +141,13 @@ def admin_ai_project_create():
     f = request.form
     project, developer, location = clean(f.get("project")), clean(f.get("developer")), clean(f.get("location"))
     if not project or not developer or not location:
-        flash("Project name, developer and controlled area are required before creation.", "error")
+        flash(t("flash.ai_create_required", current_lang()), "error")
         return redirect(url_for("admin_ai_project_import"))
     try:
         count = int(f.get("unit_count", "0"))
         if count < 0 or count > 100: raise ValueError
     except ValueError:
-        flash("Invalid unit count.", "error")
+        flash(t("flash.invalid_unit_count", current_lang()), "error")
         return redirect(url_for("admin_ai_project_import"))
     now = utc_now_naive().isoformat()
     conn = db()
@@ -176,10 +177,10 @@ def admin_ai_project_create():
     except Exception as exc:
         conn.rollback()
         conn.close()
-        flash(f"Project was not created: {exc}", "error")
+        flash(t("flash.project_not_created", current_lang()), "error")
         return redirect(url_for("admin_ai_project_import"))
     conn.close()
-    flash(f"Project created after review with {created_units} unit(s).", "success")
+    flash(t("flash.project_created_review", current_lang()).format(count=created_units), "success")
     return redirect(url_for("admin_manual_project", project_id=project_id))
 
 
@@ -205,7 +206,7 @@ def admin_edit_manual_project(project_id):
         conn.close(); abort(404)
     f=request.form; project=clean(f.get("project")); developer=clean(f.get("developer")); location=clean(f.get("location"))
     if not project or not developer or not location:
-        conn.close(); flash("Project name, developer and location are required.","error")
+        conn.close(); flash(t("flash.project_fields_required", current_lang()), "error")
         return redirect(url_for("admin_manual_project",project_id=project_id))
     def _opt_coord(name, lo, hi):
         raw=(f.get(name) or "").strip()
@@ -218,7 +219,7 @@ def admin_edit_manual_project(project_id):
         return v if lo <= v <= hi else "invalid"
     lat=_opt_coord("lat", -90, 90); lng=_opt_coord("lng", -180, 180)
     if lat=="invalid" or lng=="invalid":
-        conn.close(); flash("Latitude must be between -90 and 90 and longitude between -180 and 180.","error")
+        conn.close(); flash(t("flash.coords_invalid", current_lang()), "error")
         return redirect(url_for("admin_manual_project",project_id=project_id))
     conn.execute("""UPDATE manual_projects SET project=?,developer=?,location=?,project_location=?,company_location=?,description=?,lat=?,lng=?,updated_at=? WHERE id=?""",
         (project,developer,location,clean(f.get("project_location")),clean(f.get("company_location")),clean(f.get("description")),lat,lng,utc_now_naive().isoformat(),project_id))
@@ -235,7 +236,7 @@ def admin_edit_manual_project(project_id):
             (project,developer,location,project_location,company_location,normalize_name(project),normalize_name(developer),
              normalize_location(location),json.dumps(unit_manual,ensure_ascii=False),session["user_id"],unit_row["id"]))
     log_audit(conn,"Updated manual project","project",project_id,f"{project} / {developer} / {location}")
-    conn.commit(); conn.close(); flash("Project details updated.","success")
+    conn.commit(); conn.close(); flash(t("flash.project_updated", current_lang()), "success")
     return redirect(url_for("admin_manual_project",project_id=project_id))
 
 
@@ -248,10 +249,10 @@ def admin_add_manual_unit(project_id):
     try:
         unit_id=create_manual_unit(conn,project,request.form)
     except ValueError as exc:
-        conn.close(); flash(str(exc),"error")
+        conn.close(); flash(terr(str(exc), current_lang()), "error")
         return redirect(url_for("admin_manual_project",project_id=project_id))
     log_audit(conn,"Added manual unit","listing",unit_id,f"Project: {project['project']}")
-    conn.commit(); conn.close(); flash("Unit added to the project inventory.","success")
+    conn.commit(); conn.close(); flash(t("flash.unit_added_inventory", current_lang()), "success")
     return redirect(url_for("admin_manual_project",project_id=project_id))
 
 
@@ -264,13 +265,13 @@ def admin_delete_manual_unit(listing_id):
         conn.close(); abort(404)
     linked=conn.execute("SELECT COUNT(*) FROM opportunities WHERE listing_id=?",(listing_id,)).fetchone()[0]
     if linked:
-        conn.close(); flash("This unit is linked to a client opportunity. Update the opportunity first; the unit was not deleted.","error")
+        conn.close(); flash(t("flash.unit_linked", current_lang()), "error")
         return redirect(url_for("admin_manual_project",project_id=unit["manual_project_id"]))
     log_audit(conn,"Deleted manual unit","listing",listing_id,unit["project"])
     conn.execute("DELETE FROM favorites WHERE listing_id=?",(listing_id,))
     conn.execute("DELETE FROM listings WHERE id=?",(listing_id,))
     conn.commit(); conn.close()
-    flash("Manual unit deleted.","success")
+    flash(t("flash.manual_unit_deleted", current_lang()), "success")
     return redirect(url_for("admin_manual_project",project_id=unit["manual_project_id"]))
 
 
@@ -285,10 +286,10 @@ def admin_archive_manual_project(project_id):
     if next_state:
         conn.execute("UPDATE listings SET source_type='manual' WHERE manual_project_id=?",(project_id,))
         log_audit(conn,"Restored manual project","project",project_id,p["project"])
-        flash("Project restored to live inventory.","success")
+        flash(t("flash.project_restored", current_lang()), "success")
     else:
         log_audit(conn,"Archived manual project","project",project_id,p["project"])
-        flash("Project archived. Brokers will no longer see its units.","success")
+        flash(t("flash.project_archived", current_lang()), "success")
     conn.commit(); conn.close()
     return redirect(url_for("admin"))
 
@@ -344,7 +345,7 @@ def upload():
         f = request.files.get("file")
         if not f or not f.filename or not f.filename.lower().endswith((".xlsx", ".xlsm")):
             upload_log(f"{request_id} rejected: missing/unsupported file")
-            flash("Please upload an .xlsx or .xlsm workbook.", "error")
+            flash(t("flash.upload_xlsx", current_lang()), "error")
             return redirect(url_for("admin"))
 
         safe_name = Path(f.filename).name
@@ -380,9 +381,9 @@ def upload():
         upload_log(f"{request_id} audit saved; redirecting to version {version_id}")
 
         if summary["serious_errors"]:
-            flash(f"Draft imported with {summary['serious_errors']} serious error(s). Fix the source workbook and upload again.", "error")
+            flash(t("flash.draft_serious", current_lang()).format(serious=summary['serious_errors']), "error")
         else:
-            flash(f"Draft imported: {summary['imported_rows']} rows, {summary['warnings']} warning(s).", "success")
+            flash(t("flash.draft_imported", current_lang()).format(rows=summary['imported_rows'], warnings=summary['warnings']), "success")
         return redirect(url_for("version_detail", version_id=version_id))
 
     except Exception as exc:
@@ -407,7 +408,7 @@ def upload():
                     conn.close()
             except Exception as db_exc:
                 upload_log(f"{request_id} could not mark failed draft: {db_exc}")
-        flash(f"Excel import failed ({request_id}). Check data/upload_debug.log and send it for diagnosis.", "error")
+        flash(t("flash.import_failed", current_lang()), "error")
         return redirect(url_for("admin"))
 
 
@@ -416,7 +417,7 @@ def upload():
 def admin_upload_debug_log():
     log_path = DATA / "upload_debug.log"
     if not log_path.exists():
-        flash("No upload diagnostics have been recorded yet.", "info")
+        flash(t("flash.no_diagnostics", current_lang()), "info")
         return redirect(url_for("admin"))
     return send_file(log_path, as_attachment=True, download_name="upload_debug.log")
 
@@ -483,10 +484,10 @@ def publish(version_id):
     v=conn.execute("SELECT * FROM versions WHERE id=?",(version_id,)).fetchone()
     if not v: abort(404)
     if v["status"]!="draft":
-        flash("Only a draft can be published.", "error"); conn.close()
+        flash(t("flash.only_draft_publish", current_lang()), "error"); conn.close()
         return redirect(url_for("version_detail",version_id=version_id))
     if v["serious_errors"]>0:
-        flash("This draft has serious errors and cannot be published.", "error"); conn.close()
+        flash(t("flash.draft_serious_publish", current_lang()), "error"); conn.close()
         return redirect(url_for("version_detail",version_id=version_id))
 
     try:
@@ -501,13 +502,13 @@ def publish(version_id):
     except Exception as exc:
         conn.rollback()
         conn.close()
-        flash(f"Publish failed: {exc}", "error")
+        flash(t("flash.publish_failed", current_lang()), "error")
         return redirect(url_for("version_detail",version_id=version_id))
     conn.close()
     # v18: re-run saved Smart Match searches against the newly live inventory.
     # Matching must never break a successful publish.
     _rerun_saved_matches(version_id)
-    flash("Draft published successfully.", "success")
+    flash(t("flash.draft_published", current_lang()), "success")
     return redirect(url_for("dashboard"))
 
 
@@ -523,11 +524,11 @@ def restore(version_id):
     if status == "live":
         # Safe no-op: already live. No audit entry, no record changes.
         conn.close()
-        flash("This version is already live.", "success")
+        flash(t("flash.version_already_live", current_lang()), "success")
         return redirect(url_for("dashboard"))
     if status != "archived":
         conn.close()
-        flash("Only an archived version can be restored.", "error")
+        flash(t("flash.only_archived_restore", current_lang()), "error")
         return redirect(url_for("version_detail", version_id=version_id))
 
     # Resolve serious_errors from the column first, then the JSON summary as a
@@ -545,11 +546,11 @@ def restore(version_id):
             serious = None
     if serious is None:
         conn.close()
-        flash("This version's validation metadata is unreadable; restore is blocked for safety.", "error")
+        flash(t("flash.restore_metadata_unreadable", current_lang()), "error")
         return redirect(url_for("version_detail", version_id=version_id))
     if serious > 0:
         conn.close()
-        flash("This version has serious errors and cannot be restored.", "error")
+        flash(t("flash.restore_serious", current_lang()), "error")
         return redirect(url_for("version_detail", version_id=version_id))
 
     # Count listings in the target version (for the empty-version notice).
@@ -568,16 +569,16 @@ def restore(version_id):
     except Exception as exc:
         conn.rollback()
         conn.close()
-        flash(f"Restore failed: {exc}", "error")
+        flash(t("flash.restore_failed", current_lang()), "error")
         return redirect(url_for("version_detail", version_id=version_id))
     conn.close()
     # Re-run saved Smart Match searches against the restored inventory,
     # exactly as publish does. Matching must never break a restore.
     _rerun_saved_matches(version_id)
     if listing_count == 0:
-        flash("Archived version restored as live. Live inventory now contains manual listings only.", "warning")
+        flash(t("flash.restored_manual_only", current_lang()), "warning")
     else:
-        flash("Archived version restored as live.", "success")
+        flash(t("flash.restored_live", current_lang()), "success")
     return redirect(url_for("dashboard"))
 
 
@@ -591,87 +592,89 @@ def users():
         password=request.form.get("password","")
         role=clean(request.form.get("role")).lower() or "broker"
         if not email or not password:
-            flash("Email and password are required.", "error")
+            flash(t("flash.email_password_required", current_lang()), "error")
         elif role not in ("admin", "broker"):
-            flash("Choose a role of admin or broker.", "error")
+            flash(t("flash.choose_role", current_lang()), "error")
         elif not is_valid_email(email):
-            flash("Enter a valid email address.", "error")
+            flash(t("flash.valid_email", current_lang()), "error")
         elif not is_allowed_team_email(email):
-            flash("Team accounts must use an allowed email domain: " + ", ".join(allowed_team_email_domains()) + ".", "error")
+            flash(t("flash.team_domain", current_lang()).format(domains=", ".join(allowed_team_email_domains())), "error")
         elif len(password) < 10:
-            flash("Broker passwords must contain at least 10 characters.", "error")
+            flash(t("flash.broker_pwd_length", current_lang()), "error")
         else:
             try:
                 cur=conn.execute("INSERT INTO users(email,password_hash,role,created_at,must_change_password) VALUES(?,?,?,?,1)",
                              (email,generate_password_hash(password),role,utc_now_naive().isoformat()))
                 log_audit(conn,"Created admin account" if role=="admin" else "Created broker account","user",cur.lastrowid,email)
-                conn.commit(); flash("Admin account created." if role=="admin" else "Broker account created.", "success")
+                conn.commit(); flash(t("flash.admin_created" if role=="admin" else "flash.broker_created", current_lang()), "success")
             except sqlite3.IntegrityError:
-                flash("That email already exists.", "error")
+                flash(t("flash.email_exists", current_lang()), "error")
     elif action=="email":
         uid = request.form.get("user_id", type=int)
         if uid is None or uid <= 0:
-            flash("Invalid user account selected.", "error")
+            flash(t("flash.invalid_user_selected", current_lang()), "error")
         else:
             target=conn.execute("SELECT * FROM users WHERE id=?",(uid,)).fetchone()
             new_email=clean(request.form.get("email")).lower()
             if target is None:
-                flash("User account not found.", "error")
+                flash(t("flash.user_not_found", current_lang()), "error")
             elif new_email == (target["email"] or "").lower():
-                flash("This is already the account's email.", "error")
+                flash(t("flash.email_already_current", current_lang()), "error")
+            elif clean(request.form.get("email_confirm")).lower() != new_email:
+                flash(t("flash.email_mismatch", current_lang()), "error")
             elif not is_valid_email(new_email):
-                flash("Enter a valid email address.", "error")
+                flash(t("flash.valid_email", current_lang()), "error")
             elif not is_allowed_team_email(new_email):
-                flash("Team accounts must use an allowed email domain: " + ", ".join(allowed_team_email_domains()) + ".", "error")
+                flash(t("flash.team_domain", current_lang()).format(domains=", ".join(allowed_team_email_domains())), "error")
             elif conn.execute("SELECT id FROM users WHERE email=? AND id!=?",(new_email,uid)).fetchone():
-                flash("That email already exists.", "error")
+                flash(t("flash.email_exists", current_lang()), "error")
             else:
                 # Email change only: password and must_change_password are untouched.
                 conn.execute("UPDATE users SET email=? WHERE id=?",(new_email,uid))
                 log_audit(conn,"Changed user email","user",uid,f"{target['email']} -> {new_email}")
-                conn.commit(); flash("Email updated.", "success")
+                conn.commit(); flash(t("flash.email_updated", current_lang()), "success")
     elif action=="toggle":
         raw_uid = request.form.get("user_id", type=int)
         if raw_uid is None or raw_uid <= 0:
-            flash("Invalid broker account selected.", "error")
+            flash(t("flash.invalid_broker_selected", current_lang()), "error")
         else:
             uid = raw_uid
             target=conn.execute("SELECT id,role,active FROM users WHERE id=?",(uid,)).fetchone()
             if target is None:
-                flash("User account not found.", "error")
+                flash(t("flash.user_not_found", current_lang()), "error")
             elif target["role"]=="admin" and target["active"] and _active_admin_count(conn) <= 1:
                 # Checked before the self-guard: the last active admin can
                 # only ever be toggled by themselves, so this must fire first
                 # for the sole-admin case to report the real reason.
-                flash("Cannot deactivate the last active admin.", "error")
+                flash(t("flash.cannot_deactivate_last_admin", current_lang()), "error")
             elif uid == session["user_id"]:
-                flash("You cannot deactivate your own account.", "error")
+                flash(t("flash.cannot_deactivate_self", current_lang()), "error")
             else:
                 conn.execute("UPDATE users SET active=1-active WHERE id=?",(uid,))
                 log_audit(conn,"Changed admin account status" if target["role"]=="admin" else "Changed broker account status","user",uid)
                 conn.commit()
-                flash("User status updated.", "success")
+                flash(t("flash.user_status_updated", current_lang()), "success")
     elif action=="password":
         uid = request.form.get("user_id", type=int)
         if uid is None or uid <= 0:
-            flash("Invalid broker account selected.", "error")
+            flash(t("flash.invalid_broker_selected", current_lang()), "error")
             conn.close()
             return redirect(url_for("dashboard"))
         pw=request.form.get("password","")
         target=conn.execute("SELECT id,role,active FROM users WHERE id=?",(uid,)).fetchone()
         if target is None:
-            flash("User account not found.", "error")
+            flash(t("flash.user_not_found", current_lang()), "error")
         elif len(pw) < 10:
-            flash("Broker passwords must contain at least 10 characters.", "error")
+            flash(t("flash.broker_pwd_length", current_lang()), "error")
         elif target["role"]=="admin" and target["active"] and _active_admin_count(conn) <= 1:
-            flash("Cannot reset the password of the last active admin.", "error")
+            flash(t("flash.cannot_reset_last_admin", current_lang()), "error")
         else:
             updated=conn.execute("UPDATE users SET password_hash=?, must_change_password=1 WHERE id=?",(generate_password_hash(pw),uid))
             if updated.rowcount:
                 log_audit(conn,"Reset admin password" if target["role"]=="admin" else "Reset broker password","user",uid)
-                conn.commit(); flash("Password updated.", "success")
+                conn.commit(); flash(t("flash.password_updated", current_lang()), "success")
             else:
-                flash("Broker account not found.", "error")
+                flash(t("flash.broker_not_found", current_lang()), "error")
     conn.close()
     return redirect(url_for("dashboard"))
 
@@ -748,10 +751,10 @@ def client_import_upload():
         abort(404)
     f = request.files.get("file")
     if not f or not f.filename:
-        flash("Choose an Excel file first.", "error")
+        flash(t("flash.choose_excel_first", current_lang()), "error")
         return redirect(url_for("client_import_page"))
     if not f.filename.lower().endswith((".xlsx", ".xlsm")):
-        flash("Only .xlsx / .xlsm files are accepted.", "error")
+        flash(t("flash.only_xlsx_accepted", current_lang()), "error")
         return redirect(url_for("client_import_page"))
     saved = UPLOADS / f"client-import-{uuid.uuid4().hex}.xlsx"
     f.save(saved)
@@ -759,7 +762,7 @@ def client_import_upload():
     try:
         rows, errors = _parse_client_import(saved)
     except Exception as exc:
-        flash(f"Could not read the workbook: {exc}", "error")
+        flash(t("flash.workbook_unreadable", current_lang()), "error")
         return redirect(url_for("client_import_page"))
     conn = db()
     try:
@@ -777,11 +780,11 @@ def client_import_confirm():
         abort(404)
     name = session.get("client_import_file")
     if not name:
-        flash("No import draft found. Upload the file again.", "error")
+        flash(t("flash.no_import_draft", current_lang()), "error")
         return redirect(url_for("client_import_page"))
     path = UPLOADS / name
     if not path.exists():
-        flash("The draft file is gone. Upload it again.", "error")
+        flash(t("flash.draft_file_gone", current_lang()), "error")
         return redirect(url_for("client_import_page"))
     selected = {int(x) for x in request.form.getlist("import_row") if str(x).isdigit()}
     rows, _errors = _parse_client_import(path)
@@ -805,7 +808,7 @@ def client_import_confirm():
     finally:
         conn.close()
     session.pop("client_import_file", None)
-    flash(f"Imported {imported} client(s). Duplicates you left unticked were not imported.", "success")
+    flash(t("flash.clients_imported", current_lang()).format(count=imported), "success")
     return redirect(url_for("clients"))
 
 
@@ -856,7 +859,7 @@ def merge_client(client_id):
         conn.commit()
     finally:
         conn.close()
-    flash(f"Merged {src['name']} into {tgt['name']}. Opportunities and activities moved.", "success")
+    flash(t("flash.clients_merged", current_lang()).format(src=src['name'], tgt=tgt['name']), "success")
     return redirect(url_for("client_duplicates"))
 
 

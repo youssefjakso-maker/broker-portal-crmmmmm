@@ -8,7 +8,7 @@ simply returns the same already-registered app.
 """
 import os
 
-from flask import flash, redirect, request, session, url_for
+from flask import flash, redirect, render_template, request, session, url_for
 
 from .core import (
     FEATURES,
@@ -17,6 +17,7 @@ from .core import (
     app,
 )
 from .db import db, init_db
+from .i18n import current_lang as _current_lang
 from .i18n import direction as _lang_dir
 from .i18n import lang_for as _lang_for
 from .i18n import t as _i18n_t
@@ -30,8 +31,20 @@ from .utils import (
 
 @app.errorhandler(413)
 def upload_too_large(_error):
-    flash("The workbook is larger than the 32 MB upload limit.", "error")
+    flash(_i18n_t("flash.upload_too_large", _current_lang()), "error")
     return redirect(url_for("admin"))
+
+
+# Batch 7 (Q29): Arabic RTL error pages in the app shell. Same pattern as
+# the 413 handler above; the 413 handler itself is unchanged.
+@app.errorhandler(404)
+def page_not_found(_error):
+    return render_template("404.html"), 404
+
+
+@app.errorhandler(500)
+def server_error(_error):
+    return render_template("500.html"), 500
 
 
 @app.template_filter("money")

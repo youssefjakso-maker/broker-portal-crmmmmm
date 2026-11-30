@@ -29,6 +29,7 @@ from ..core import (
     cairo_now,
 )
 from ..db import db
+from ..i18n import current_lang, t, terr
 from ..inventory import (
     _attachments_for_listing,
     _attachments_for_project,
@@ -85,7 +86,7 @@ def global_search():
     for item in inventory:
         hay=" ".join([item.get(k) or "" for k in ["project","developer","location","unit_type","normalized_location","normalized_project","normalized_developer"]]).lower()
         if nq in hay:
-            results.append({"kind":"Unit","title":item.get("project") or "Project","meta":f'{item.get("normalized_location") or item.get("location") or "Location not specified"} · {item.get("unit_type") or "Listing"} · {item.get("price_display_compact") or "Price on request"}',"url":url_for("listing_detail",listing_id=item["id"])})
+            results.append({"kind":"Unit","title":item.get("project") or "Project","meta":f'{item.get("normalized_location") or item.get("location") or "Location not specified"}, {item.get("unit_type") or "Listing"}, {item.get("price_display_compact") or "Price on request"}',"url":url_for("listing_detail",listing_id=item["id"])})
             if len(results)>=8: break
     seen=set()
     for item in inventory:
@@ -340,7 +341,7 @@ def save_saved_search(client_id):
             """UPDATE saved_searches SET budget_min=?, budget_max=?, locations=?, unit_types=?,
                space_min=?, space_max=?, updated_at=? WHERE id=?""",
             (bmin, bmax, json.dumps(locs), json.dumps(unit_types), smin, smax, now, existing["id"]))
-        flash("Saved search updated.", "success")
+        flash(t("flash.saved_search_updated", current_lang()), "success")
     else:
         conn.execute(
             """INSERT INTO saved_searches(client_id, owner_id, budget_min, budget_max, locations,
@@ -348,7 +349,7 @@ def save_saved_search(client_id):
                VALUES(?,?,?,?,?,?,?,?,?,?)""",
             (client_id, c["assigned_to"], bmin, bmax, json.dumps(locs), json.dumps(unit_types),
              smin, smax, now, now))
-        flash("Saved search created. New matching units will notify the broker on publish.", "success")
+        flash(t("flash.saved_search_created", current_lang()), "success")
     conn.commit()
     conn.close()
     return redirect(url_for("client_detail", client_id=client_id))
@@ -370,7 +371,7 @@ def set_broker_commission(user_id):
             raise ValueError
     except (TypeError, ValueError):
         conn.close()
-        flash("Enter a commission rate between 0 and 100.", "error")
+        flash(t("flash.commission_range", current_lang()), "error")
         return redirect(url_for("admin"))
     conn.execute("INSERT INTO broker_settings(user_id, commission_rate) VALUES(?,?) "
                  "ON CONFLICT(user_id) DO UPDATE SET commission_rate=excluded.commission_rate",
@@ -378,7 +379,7 @@ def set_broker_commission(user_id):
     log_audit(conn, "Set broker commission rate", "user", user_id, f"{rate}%")
     conn.commit()
     conn.close()
-    flash(f"Commission rate for {user['email']} set to {rate:g}%.", "success")
+    flash(t("flash.commission_set", current_lang()).format(email=user['email'], rate=rate), "success")
     return redirect(url_for("admin"))
 
 
@@ -394,13 +395,13 @@ def upload_project_attachment(project_id):
     f = request.files.get("file")
     if not f or not f.filename:
         conn.close()
-        flash("Choose a file to upload.", "error")
+        flash(t("flash.choose_file", current_lang()), "error")
         return redirect(url_for("admin_manual_project", project_id=project_id))
     try:
         stored, ctype, size = _save_attachment_file(f)
     except ValueError as exc:
         conn.close()
-        flash(str(exc), "error")
+        flash(terr(str(exc), current_lang()), "error")
         return redirect(url_for("admin_manual_project", project_id=project_id))
     conn.execute(
         "INSERT INTO attachments(kind,project_id,filename,original_name,content_type,size_bytes,uploaded_by,uploaded_at) "
@@ -409,7 +410,7 @@ def upload_project_attachment(project_id):
     log_audit(conn, "Uploaded project attachment", "project", project_id, Path(f.filename).name)
     conn.commit()
     conn.close()
-    flash("File uploaded.", "success")
+    flash(t("flash.file_uploaded", current_lang()), "success")
     return redirect(url_for("admin_manual_project", project_id=project_id))
 
 
@@ -429,13 +430,13 @@ def upload_listing_attachment(listing_id):
     f = request.files.get("file")
     if not f or not f.filename:
         conn.close()
-        flash("Choose a file to upload.", "error")
+        flash(t("flash.choose_file", current_lang()), "error")
         return redirect(url_for("listing_detail", listing_id=listing_id))
     try:
         stored, ctype, size = _save_attachment_file(f)
     except ValueError as exc:
         conn.close()
-        flash(str(exc), "error")
+        flash(terr(str(exc), current_lang()), "error")
         return redirect(url_for("listing_detail", listing_id=listing_id))
     conn.execute(
         "INSERT INTO attachments(kind,listing_id,filename,original_name,content_type,size_bytes,uploaded_by,uploaded_at) "
@@ -444,7 +445,7 @@ def upload_listing_attachment(listing_id):
     log_audit(conn, "Uploaded listing attachment", "listing", listing_id, Path(f.filename).name)
     conn.commit()
     conn.close()
-    flash("File uploaded.", "success")
+    flash(t("flash.file_uploaded", current_lang()), "success")
     return redirect(url_for("listing_detail", listing_id=listing_id))
 
 
@@ -494,7 +495,7 @@ def delete_attachment(attachment_id):
         (UPLOADS / a["filename"]).unlink(missing_ok=True)
     except OSError:
         pass
-    flash("Attachment deleted.", "success")
+    flash(t("flash.attachment_deleted", current_lang()), "success")
     if a["kind"] == "project" and a["project_id"]:
         return redirect(url_for("admin_manual_project", project_id=a["project_id"]))
     if a["kind"] == "listing" and a["listing_id"]:
@@ -547,9 +548,15 @@ def clients():
         return out
     rows=_attach(rows); due=_attach(due); upcoming=_attach(upcoming)
     conn.close()
+    # Batch 5 (Q16): a failed Add Client submit (invalid email) stashes the
+    # submitted values + error flag in the session; pop them here so the
+    # form re-renders with its values and the details section open.
+    add_client_form = session.pop("add_client_form", {})
+    add_client_email_error = session.pop("add_client_email_error", False)
     return render_template("clients.html",clients=rows,due_clients=due,upcoming_clients=upcoming,
                            prefill_project=request.args.get('project',''),brokers=brokers,location_options=location_options,
-                           client_filters={"q":q,"status":status,"temperature":temperature,"follow":follow})
+                           client_filters={"q":q,"status":status,"temperature":temperature,"follow":follow},
+                           add_client_form=add_client_form,add_client_email_error=add_client_email_error)
 
 
 @bp.route("/clients/add",methods=["POST"])
@@ -557,25 +564,33 @@ def clients():
 def add_client():
     f=request.form; name=clean(f.get("name")); phone=clean(f.get("phone"))
     if not name or not phone:
-        flash("Client name and mobile number are required.","error")
+        flash(t("flash.client_name_phone_required", current_lang()), "error")
         return redirect(url_for("clients"))
     _digits, phone_err = normalize_phone(phone)
     if phone_err:
-        flash(phone_err,"error")
+        flash(terr(phone_err, current_lang()), "error")
         return redirect(url_for("clients"))
     # Task 5: client email is optional, but when given it must be a valid
     # format. Format check only — the team-accounts gmail-domain rule never
     # applies to client emails.
     email = clean(f.get("email"))
     if email and not is_valid_email(email):
-        flash("Enter a valid email address.","error")
+        # Batch 5 (Q16): keep the submitted values instead of discarding the
+        # whole form — the clients page re-renders them and opens the
+        # "More details" section with the error next to the email field.
+        session["add_client_form"] = {k: f.get(k, "") for k in (
+            "name", "phone", "email", "budget", "preferred_space", "bedrooms",
+            "notes", "preferred_locations_text", "bathrooms",
+            "preferred_developer")}
+        session["add_client_email_error"] = True
+        flash(t("flash.valid_email", current_lang()), "error")
         return redirect(url_for("clients"))
     now=utc_now_naive().isoformat()
     psmin,psmax=parse_space_text(f.get("preferred_space",""))
     followup_raw = clean(f.get("followup_at"))
     followup_utc, followup_err = cairo_local_to_utc_naive(followup_raw)
     if followup_err:
-        flash(followup_err, "error")
+        flash(terr(followup_err, current_lang()), "error")
         return redirect(url_for("clients"))
     conn=db()
     if session.get("role")=="admin":
@@ -674,26 +689,26 @@ def edit_client(client_id):
     f=request.form
     if not clean(f.get("name")) or not clean(f.get("phone")):
         conn.close()
-        flash("Client name and mobile number are required.", "error")
+        flash(t("flash.client_name_phone_required", current_lang()), "error")
         return redirect(url_for("client_detail", client_id=client_id))
     if clean(f.get("phone")) != clean(c["phone"]):
         _digits, phone_err = normalize_phone(f.get("phone"))
         if phone_err:
             conn.close()
-            flash(phone_err, "error")
+            flash(terr(phone_err, current_lang()), "error")
             return redirect(url_for("client_detail", client_id=client_id))
     # Task 5: optional client email, format check only (see add_client).
     email = clean(f.get("email"))
     if email and not is_valid_email(email):
         conn.close()
-        flash("Enter a valid email address.", "error")
+        flash(t("flash.valid_email", current_lang()), "error")
         return redirect(url_for("client_detail", client_id=client_id))
     psmin,psmax=parse_space_text(f.get("preferred_space","")); now=utc_now_naive().isoformat()
     followup_raw = clean(f.get("followup_at"))
     followup_utc, followup_err = cairo_local_to_utc_naive(followup_raw)
     if followup_err:
         conn.close()
-        flash(followup_err, "error")
+        flash(terr(followup_err, current_lang()), "error")
         return redirect(url_for("client_detail", client_id=client_id))
     assigned=c["assigned_to"]
     if session.get("role")=="admin" and f.get("assigned_to"):
@@ -801,7 +816,7 @@ def ai_assist(client_id):
                              (client_id, "Note", "AI draft (reviewed by broker before sending): " + body, now, session["user_id"]))
                 log_audit(conn, "Saved AI draft as activity", "client", client_id, "")
                 conn.commit()
-                flash("Draft saved as a client activity. It was not sent anywhere.", "success")
+                flash(t("flash.ai_draft_saved", current_lang()), "success")
                 return redirect(url_for("client_detail", client_id=client_id))
         return render_template("ai_assist.html", client=c, score=score, reasons=reasons,
                                draft_followup=draft_followup, draft_match=draft_match, listing=listing)

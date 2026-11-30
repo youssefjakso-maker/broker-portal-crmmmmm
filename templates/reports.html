@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block content %}
-<div class="page-head"><div><div class="eyebrow">{{ t('reports.eyebrow') }}</div><h1>{{ t('reports.heading') }}</h1><p class="muted">{{ t('reports.sub') }}</p></div></div>
+<div class="page-head"><div><h1>{{ t('reports.heading') }}</h1><p class="muted">{{ t('reports.sub') }}</p></div></div>
 <section class="card compact">
   <form class="card filters" method="get">
     <div class="advanced">
@@ -13,23 +13,23 @@
   </form>
   <div class="stat-grid">
     <div><small>{{ t('reports.clients_period') }}</small><strong class="ltr-num">{{ data.clients_count }}</strong><small class="ltr-num">{{ from_date }} → {{ to_date }}</small></div>
-    <div><small>{{ t('reports.opps_period') }}</small><strong class="ltr-num">{{ data.opportunities|length }}</strong><small>{% for st, n in data.opportunities_by_status.items() %}{{ st }}: {{ n }}{% if not loop.last %} · {% endif %}{% else %}{{ t('reports.no_opportunities') }}{% endfor %}</small></div>
+    <div><small>{{ t('reports.opps_period') }}</small><strong class="ltr-num">{{ data.opportunities|length }}</strong><small>{% for st, n in data.opportunities_by_status.items() %}{{ st }}: {{ n }}{% if not loop.last %}<br>{% endif %}{% else %}{{ t('reports.no_opportunities') }} — <a href="{{ url_for('clients') }}">{{ t('reports.add_from_client') }}</a>{% endfor %}</small></div>
     <div><small>{{ t('reports.followups_completed') }}</small><strong class="ltr-num">{{ data.followups_completed }}</strong><small>{{ data.followups_overdue }} {{ t('reports.overdue_now') }}</small></div>
     <div><small>{{ t('reports.sales_value') }}</small><strong class="ltr-num">{{ data.sales_value|money_compact }} / {{ data.sales_target|money_compact }}</strong><small class="ltr-num">{{ data.sales_target_pct }}% {{ t('reports.of_monthly_target') }}</small></div>
   </div>
-  <div class="section-heading"><div><div class="eyebrow">{{ t('reports.export') }}</div><h2>{{ t('reports.download') }}</h2></div></div>
+  <div class="section-heading"><div><h2>{{ t('reports.download') }}</h2></div></div>
   <p class="muted">{{ t('reports.export_hint') }}</p>
   <div class="filter-actions export-actions">
-    <a class="btn primary" href="{{ url_for('reports_export', kind='clients', format='xlsx', **{'from': from_date, 'to': to_date, 'broker': broker_id or '', 'project': project}) }}">{{ t('reports.clients_xlsx') }}</a>
-    <a class="btn primary" href="{{ url_for('reports_export', kind='opportunities', format='xlsx', **{'from': from_date, 'to': to_date, 'broker': broker_id or '', 'project': project}) }}">{{ t('reports.opps_xlsx') }}</a>
-    <a class="btn primary" href="{{ url_for('reports_export', kind='sales', format='xlsx', **{'from': from_date, 'to': to_date, 'broker': broker_id or '', 'project': project}) }}">{{ t('reports.sales_xlsx') }}</a>
+    <a class="btn" href="{{ url_for('reports_export', kind='clients', format='xlsx', **{'from': from_date, 'to': to_date, 'broker': broker_id or '', 'project': project}) }}">{{ t('reports.clients_xlsx') }}</a>
+    <a class="btn" href="{{ url_for('reports_export', kind='opportunities', format='xlsx', **{'from': from_date, 'to': to_date, 'broker': broker_id or '', 'project': project}) }}">{{ t('reports.opps_xlsx') }}</a>
+    <a class="btn" href="{{ url_for('reports_export', kind='sales', format='xlsx', **{'from': from_date, 'to': to_date, 'broker': broker_id or '', 'project': project}) }}">{{ t('reports.sales_xlsx') }}</a>
     <a class="btn" href="{{ url_for('reports_export', kind='clients', format='pdf', **{'from': from_date, 'to': to_date, 'broker': broker_id or '', 'project': project}) }}">{{ t('reports.clients_pdf') }}</a>
     <a class="btn" href="{{ url_for('reports_export', kind='opportunities', format='pdf', **{'from': from_date, 'to': to_date, 'broker': broker_id or '', 'project': project}) }}">{{ t('reports.opps_pdf') }}</a>
     <a class="btn" href="{{ url_for('reports_export', kind='sales', format='pdf', **{'from': from_date, 'to': to_date, 'broker': broker_id or '', 'project': project}) }}">{{ t('reports.sales_pdf') }}</a>
   </div>
-  <div class="section-heading section-gap"><div><div class="eyebrow">{{ t('reports.detail') }}</div><h2>{{ t('reports.opps_by_status') }}</h2></div></div>
-  <div class="table-wrap"><table><thead><tr><th>{{ t('reports.status') }}</th><th>{{ t('reports.count') }}</th></tr></thead><tbody>
-  {% for st, n in data.opportunities_by_status.items() %}<tr><td>{{ st }}</td><td>{{ n }}</td></tr>{% else %}<tr><td colspan="2">{{ t('reports.no_opps_period') }}</td></tr>{% endfor %}
+  <div class="section-heading section-gap"><div><h2>{{ t('reports.opps_by_status') }}</h2></div></div>
+  <div class="table-wrap" tabindex="0" role="region" aria-label="{{ t('reports.opps_by_status') }}"><table><thead><tr><th scope="col">{{ t('reports.status') }}</th><th scope="col">{{ t('reports.count') }}</th></tr></thead><tbody>
+  {% for st, n in data.opportunities_by_status.items() %}<tr><td>{{ st }}</td><td>{{ n }}</td></tr>{% else %}<tr><td colspan="2">{{ t('reports.no_opps_period') }} — <a href="{{ url_for('clients') }}">{{ t('reports.add_from_client') }}</a></td></tr>{% endfor %}
   </tbody></table></div>
 </section>
 {% endblock %}

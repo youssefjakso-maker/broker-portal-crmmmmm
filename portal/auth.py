@@ -6,6 +6,7 @@ from werkzeug.security import check_password_hash
 
 from .core import DEFAULT_PASSWORDS, app  # noqa: F401  (re-exported for compatibility)
 from .db import db
+from .i18n import current_lang, t
 from .utils import clean, utc_now_naive
 
 VALID_ROLES = ("admin", "broker")
@@ -62,14 +63,14 @@ def login_required(role=None):
             if user is None:
                 if session.get("user_id"):
                     session.clear()
-                    flash("Your account is inactive. Contact the administrator.", "error")
+                    flash(t("flash.account_inactive", current_lang()), "error")
                 return redirect(url_for("login"))
             # Keep the session in sync with the authoritative DB record.
             session["user_id"] = user["id"]
             session["role"] = user["role"]
             session["email"] = user["email"]
             if user["must_change_password"] and request.endpoint not in ("change_password", "logout"):
-                flash("Please choose a new password before continuing.", "error")
+                flash(t("flash.must_change_password", current_lang()), "error")
                 return redirect(url_for("change_password"))
             if role and user["role"] != role:
                 abort(403)

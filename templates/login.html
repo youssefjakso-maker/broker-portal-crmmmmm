@@ -12,13 +12,13 @@
   </aside>
   <section class="login-form-side">
     <div class="login-wrap">
-      <div class="login-card">
+      <div class="login-card auth-card">
         <div class="eyebrow">{{ t('login.internal') }}</div>
         <h1>{{ t('login.sign_in') }}</h1>
         <p class="login-desc">{{ t('login.desc') }}</p>
         <form class="login-form" method="post">
-          <label>{{ t('login.email') }}<input name="email" type="email" required autofocus></label>
-          <label>{{ t('login.password') }}<input name="password" type="password" required></label>
+          <label>{{ t('login.email') }}<input name="email" type="email" autocomplete="username" required autofocus></label>
+          <label>{{ t('login.password') }}<span class="password-field"><input id="loginPassword" name="password" type="password" autocomplete="current-password" required><button class="btn mini password-toggle" type="button" id="passwordToggle" aria-label="{{ t('login.show_password') }}" aria-pressed="false" data-show-label="{{ t('login.show_password') }}" data-hide-label="{{ t('login.hide_password') }}">👁</button></span></label>
           <button class="btn primary wide">{{ t('login.sign_in') }}</button>
         </form>
         <p class="login-footnote"><a href="{{ url_for('forgot_password') }}">{{ t('login.forgot') }}</a></p>
@@ -26,4 +26,7 @@
     </div>
   </section>
 </div>
+<script>
+document.getElementById('passwordToggle')?.addEventListener('click',function(){const input=document.getElementById('loginPassword');if(!input)return;const show=input.type==='password';input.type=show?'text':'password';this.setAttribute('aria-pressed',show?'true':'false');this.setAttribute('aria-label',show?this.dataset.hideLabel:this.dataset.showLabel);});
+</script>
 {% endblock %}

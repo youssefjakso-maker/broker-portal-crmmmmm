@@ -1,15 +1,15 @@
 {% extends "base.html" %}
 {% block content %}
-<div class="page-head"><div><div class="eyebrow">{{ t('notif.eyebrow') }}</div><h1>{{ t('notif.title') }}</h1><p class="muted">{{ t('notif.sub') }}</p></div></div>
+<div class="page-head"><div><h1>{{ t('notif.title') }}</h1><p class="muted">{{ t('notif.sub') }}</p></div></div>
 <section class="card compact">
   <p class="muted"><strong>{{ t('notif.later') }}</strong> {{ t('notif.later_body') }} <strong>{{ t('notif.not') }}</strong> {{ t('notif.later_body2') }}</p>
-  <div class="table-wrap"><table><thead><tr><th>{{ t('notif.reminder') }}</th><th>{{ t('notif.client') }}</th><th>{{ t('notif.kind') }}</th><th>{{ t('notif.status') }}</th><th>{{ t('notif.created') }}</th><th></th></tr></thead><tbody>
+  <div class="table-wrap" tabindex="0" role="region" aria-label="{{ t('notif.title') }}"><table><thead><tr><th scope="col">{{ t('notif.reminder') }}</th><th scope="col">{{ t('notif.client') }}</th><th scope="col">{{ t('notif.kind') }}</th><th scope="col">{{ t('notif.status') }}</th><th scope="col">{{ t('notif.created') }}</th><th scope="col"></th></tr></thead><tbody>
   {% for n in notifications %}<tr>
-    <td><strong>{{ n.title }}</strong><br><small class="muted">{{ n.body }}</small></td>
+    <td><strong>{{ n.title }}</strong><br><small class="muted ltr-num">{{ n.body }}</small></td>
     <td>{% if n.client_id %}<a href="{{ url_for('client_detail', client_id=n.client_id) }}">{{ n.client_name or t('common.client') }}</a>{% else %}—{% endif %}{% if current_role=='admin' and n.broker_email %}<br><small class="muted">{{ n.broker_email }}</small>{% endif %}</td>
     <td>{{ n.kind }}</td>
     <td><span class="status-pill">{{ n.status }}</span></td>
-    <td>{{ n.created_at|display_dt }}</td>
+    <td class="ltr-num">{{ n.created_at|display_dt }}</td>
     <td class="nowrap">
       {% if n.whatsapp_url %}<a class="btn mini" href="{{ n.whatsapp_url }}" target="_blank" rel="noopener">WhatsApp</a>{% endif %}
       {% if n.status=='new' %}<form class="inline" method="post" action="{{ url_for('notification_seen', notification_id=n.id) }}"><button class="btn mini" type="submit">{{ t('notif.mark_seen') }}</button></form>{% endif %}
